@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import { MobileTopBar, Sidebar } from "@/components/layout/sidebar";
+import { SystemStatusProvider } from "@/components/layout/system-status-provider";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "Shopify AI Command Center", template: "%s · AI Command Center" },
+  description: "Локальный центр управления Shopify-бизнесом с шестью AI-агентами.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f8f7f4",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="ru" className={`${GeistSans.variable} ${GeistMono.variable} h-full`}>
+      <body className="min-h-full font-sans">
+        <TooltipProvider>
+          <SystemStatusProvider>
+            <div className="flex min-h-dvh">
+              <Sidebar />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <MobileTopBar />
+                <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 md:px-7 md:py-6">{children}</main>
+              </div>
+            </div>
+          </SystemStatusProvider>
+        </TooltipProvider>
+      </body>
+    </html>
+  );
+}

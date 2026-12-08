@@ -1,0 +1,195 @@
+// Shopify AI Command Center — local SQLite schema.
+//
+// Status / enum-like fields are stored as strings and validated in TypeScript
+// with Zod (see src/lib/domain). This keeps SQLite migrations simple and gives
+// a single source of truth for allowed values.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// One of the six specialised AI employees. Definitions (role, prompt,
+/// tools) live in code (src/lib/agents/registry.ts); this table stores the
+/// user-editable per-agent settings. The agent's live status is NEVER stored
+/// here: it is derived from its tasks so the office cannot show stale work.
+model Agent {
+  id          String   @id // stable slug, e.g. "product-hunter"
+  enabled     Boolean  @default(true)
+  /// null = use the global model temperature from Settings
+  temperature Float?
+  /// How many times a temporarily failed task may be retried (0–5)
+  maxRetries  Int      @default(2)
+  /// Extra instructions appended to the agent's system prompt (Stage 3)
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tasks     Task[]
+  approvals Approval[]
+}
+
+/// A unit of work for one agent (or an orchestrator workflow when agentId is null).
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String    @default("")
+  agentId     String?
+  agent       Agent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  /// Orchestrator workflow this task belongs to
+  parentId    String?
+  parent      Task?     @relation("TaskTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Task[]    @relation("TaskTree")
+  /// idle | queued | working | completed | waiting_approval | failed | cancelled | interrupted
+  status      String    @default("queued")
+  /// 0 = low, 1 = normal, 2 = high, 3 = urgent
+  priority    Int       @default(1)
+  /// 0–100
+  progress    Int       @default(0)
+  /// Short human-readable description of the current step
+  currentStep String?
+  /// JSON (validated per agent)
+  input       String    @default("{}")
+  /// JSON (validated per agent)
+  result      String?
+  error       String?
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  /// Prevents duplicate tasks for the same request
+  dedupeKey   String?   @unique
+  createdAt   DateTime  @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  logs      TaskLog[]
+  sources   Source[]
+  approvals Approval[]
+
+  @@index([status, priority, createdAt])
+  @@index([agentId, status])
+  @@index([parentId])
+}
+
+model TaskLog {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// debug | info | warn | error
+  level     String   @default("info")
+  message   String
+  /// optional JSON
+  data      String?
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+/// A product candidate found by Product Hunter (filled from Stage 3/5).
+model Product {
+  id           String   @id @default(cuid())
+  name         String
+  description  String   @default("")
+  category     String?
+  problem      String?
+  audience     String?
+  /// new | researching | promising | needs_verification | rejected | approved_for_research
+  status       String   @default("new")
+  /// verified | unverified | estimated | unknown
+  confidence   String   @default("unknown")
+  imageUrl     String?
+  /// JSON report produced by agents
+  report       String?
+  researchedAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sources Source[]
+
+  @@index([status])
+}
+
+/// Where a piece of information came from. Every agent finding must cite one.
+model Source {
+  id          String   @id @default(cuid())
+  url         String
+  title       String?
+  /// browser | manual_url | csv_import | ollama | user_input
+  method      String
+  /// verified | unverified | estimated | unknown
+  reliability String   @default("unknown")
+  /// extracted data (JSON or text)
+  data        String?
+  retrievedAt DateTime @default(now())
+  taskId      String?
+  task        Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
+  @@index([productId])
+}
+
+/// An external action prepared by an agent that needs explicit user approval.
+/// The approval is bound to payloadHash: if the payload changes, the approval
+/// is invalid.
+model Approval {
+  id           String    @id @default(cuid())
+  agentId      String?
+  agent        Agent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  taskId       String?
+  task         Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  /// send_email | send_message | buy_sample | payment | shopify_change | publish | launch_ads | change_ad_budget | financial
+  actionType   String
+  title        String
+  reason       String
+  /// JSON describing exactly what will be sent or changed
+  payload      String
+  /// sha256 of the canonical payload
+  payloadHash  String
+  consequences String    @default("")
+  /// pending | approved | rejected | invalidated | executed
+  status       String    @default("pending")
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status])
+}
+
+/// System-level events (warnings / errors) not tied to a single task.
+model SystemEvent {
+  id        String   @id @default(cuid())
+  /// info | warn | error
+  level     String
+  /// app | worker | ollama | browser | db
+  scope     String
+  message   String
+  data      String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([level, createdAt])
+}
+
+/// Heartbeat written by the background worker process (Stage 2).
+model WorkerHeartbeat {
+  id         String   @id // "main"
+  pid        Int
+  version    String
+  startedAt  DateTime
+  lastBeatAt DateTime
+  /// JSON snapshot: running tasks, browser slots, etc.
+  info       String?
+}
+
+/// Key/value application settings, values are JSON validated with Zod.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

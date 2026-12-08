@@ -1,0 +1,163 @@
+import "server-only";
+import fs from "node:fs";
+import { db, ensureDbReady } from "@/lib/db";
+import { getDatabaseFilePath, getEnv } from "@/lib/env";
+import { deriveOverall, type ComponentHealth, type SystemHealth } from "@/lib/domain/health";
+import { z } from "zod";
+
+/** The worker writes a heartbeat every few seconds (Stage 2). */
+export const WORKER_HEARTBEAT_STALE_MS = 15_000;
+const OLLAMA_TIMEOUT_MS = 1_500;
+const OLLAMA_CACHE_MS = 3_000;
+
+export async function checkDatabase(): Promise<ComponentHealth> {
+  const file = getDatabaseFilePath();
+  try {
+    await ensureDbReady();
+    await db.$queryRawUnsafe("SELECT 1");
+    // Verify the schema is applied, not just that the file opens.
+    const tables = await db.$queryRawUnsafe<{ name: string }[]>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Agent', 'Task', 'Approval')",
+    );
+    if (tables.length < 3) throw new Error("no such table: schema not applied");
+    const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
+    return {
+      id: "database",
+      label: "SQLite",
+      state: "ok",
+      summary: "Подключена",
+      details: { file, sizeKb: Math.round(size / 1024) },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const missingTables = /no such table/i.test(message);
+    return {
+      id: "database",
+      label: "SQLite",
+      state: "error",
+      summary: missingTables ? "Схема не применена" : "Ошибка подключения",
+      hint: missingTables
+        ? "Выполните: npm run db:migrate"
+        : "Проверьте путь DATABASE_URL и права на папку data/.",
+      details: { file, error: message.slice(0, 300) },
+    };
+  }
+}
+
+const OllamaVersionSchema = z.object({ version: z.string() });
+const OllamaTagsSchema = z.object({
+  models: z.array(z.object({ name: z.string(), size: z.number().optional() })).default([]),
+});
+
+let ollamaCache: { at: number; value: ComponentHealth } | null = null;
+
+export async function checkOllama(): Promise<ComponentHealth> {
+  if (ollamaCache && Date.now() - ollamaCache.at < OLLAMA_CACHE_MS) return ollamaCache.value;
+  const base = getEnv().OLLAMA_URL.replace(/\/$/, "");
+  let value: ComponentHealth;
+  try {
+    const versionRes = await fetch(`${base}/api/version`, {
+      signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!versionRes.ok) throw new Error(`HTTP ${versionRes.status}`);
+    const { version } = OllamaVersionSchema.parse(await versionRes.json());
+
+    const tagsRes = await fetch(`${base}/api/tags`, {
+      signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!tagsRes.ok) throw new Error(`HTTP ${tagsRes.status} on /api/tags`);
+    const { models } = OllamaTagsSchema.parse(await tagsRes.json());
+    const names = models.map((m) => m.name);
+
+    value =
+      names.length > 0
+        ? {
+            id: "ollama",
+            label: "Ollama",
+            state: "ok",
+            summary: `v${version} · моделей: ${names.length}`,
+            details: { url: base, version, models: names },
+          }
+        : {
+            id: "ollama",
+            label: "Ollama",
+            state: "warning",
+            summary: `v${version} · нет моделей`,
+            hint: "Загрузите модель, например: ollama pull qwen2.5:7b",
+            details: { url: base, version, models: [] },
+          };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    value = {
+      id: "ollama",
+      label: "Ollama",
+      state: "offline",
+      summary: "Не запущена",
+      hint: "Установите Ollama с ollama.com и запустите приложение (или `ollama serve`).",
+      details: { url: base, error: message.slice(0, 200) },
+    };
+  }
+  ollamaCache = { at: Date.now(), value };
+  return value;
+}
+
+export async function checkWorker(): Promise<ComponentHealth> {
+  try {
+    const beat = await db.workerHeartbeat.findUnique({ where: { id: "main" } });
+    if (!beat) {
+      return {
+        id: "worker",
+        label: "Worker",
+        state: "not_configured",
+        summary: "Не реализован",
+        hint: "Фоновый worker и очередь задач добавляются на Этапе 2.",
+      };
+    }
+    const age = Date.now() - beat.lastBeatAt.getTime();
+    if (age <= WORKER_HEARTBEAT_STALE_MS) {
+      return {
+        id: "worker",
+        label: "Worker",
+        state: "ok",
+        summary: `Работает · PID ${beat.pid}`,
+        details: { pid: beat.pid, version: beat.version, lastBeatAt: beat.lastBeatAt.toISOString() },
+      };
+    }
+    return {
+      id: "worker",
+      label: "Worker",
+      state: "offline",
+      summary: "Остановлен",
+      hint: "Запустите worker: npm run worker",
+      details: { lastBeatAt: beat.lastBeatAt.toISOString() },
+    };
+  } catch {
+    return {
+      id: "worker",
+      label: "Worker",
+      state: "error",
+      summary: "Нет данных",
+      hint: "Статус worker хранится в SQLite — сначала исправьте базу данных.",
+    };
+  }
+}
+
+export function checkBrowser(): ComponentHealth {
+  return {
+    id: "browser",
+    label: "Playwright",
+    state: "not_configured",
+    summary: "Не подключён",
+    hint: "Фоновый headless-браузер подключается на Этапе 4.",
+  };
+}
+
+export async function getSystemHealth(): Promise<SystemHealth> {
+  const database = await checkDatabase();
+  const [ollama, worker] = await Promise.all([checkOllama(), checkWorker()]);
+  const components = [database, ollama, worker, checkBrowser()];
+  const { overall, summary } = deriveOverall(components);
+  return { checkedAt: new Date().toISOString(), overall, overallSummary: summary, components };
+}

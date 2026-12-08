@@ -1,0 +1,99 @@
+import "server-only";
+import { connection } from "next/server";
+import { db } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import { getAgentDefinition } from "@/lib/agents/registry";
+import { getAgentsOverview } from "@/lib/data/agents";
+import { toTaskSummary } from "@/lib/data/mappers";
+import type { OfficeSnapshot, WallScreenData } from "@/lib/data/types";
+import type { SystemHealth } from "@/lib/domain/health";
+import { getSystemHealth } from "@/lib/system/health";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function agentName(agentId: string | null): string | null {
+  return agentId ? (getAgentDefinition(agentId)?.name ?? agentId) : null;
+}
+
+function healthWarnings(health: SystemHealth): WallScreenData["warnings"] {
+  return health.components
+    .filter((c) => c.state !== "ok")
+    .map((c) => ({ id: `health-${c.id}`, message: `${c.label}: ${c.summary}` }));
+}
+
+/**
+ * Everything the AI Office and its wall screen display. Every number comes
+ * from SQLite or a live health check — nothing is generated.
+ */
+export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
+  await connection();
+  const health = await getSystemHealth();
+  const database = health.components.find((c) => c.id === "database");
+  if (database?.state !== "ok") {
+    throw new AppError("DB_UNAVAILABLE", `База данных: ${database?.summary ?? "недоступна"}`, 503, database?.hint);
+  }
+  const since = new Date(Date.now() - DAY_MS);
+
+  const [agents, working, queuedCount, completed, productTotal, latestProducts, pendingApprovals, failed24, failedTasks, events] =
+    await Promise.all([
+      getAgentsOverview(),
+      db.task.findMany({ where: { status: "working" }, orderBy: { startedAt: "asc" }, take: 6 }),
+      db.task.count({ where: { status: "queued" } }),
+      db.task.findMany({ where: { status: "completed" }, orderBy: { completedAt: "desc" }, take: 4 }),
+      db.product.count(),
+      db.product.findMany({ orderBy: { researchedAt: "desc" }, take: 3 }),
+      db.approval.count({ where: { status: "pending" } }),
+      db.task.count({ where: { status: "failed", updatedAt: { gte: since } } }),
+      db.task.findMany({ where: { status: "failed", updatedAt: { gte: since } }, orderBy: { updatedAt: "desc" }, take: 3 }),
+      db.systemEvent.findMany({
+        where: { level: { in: ["warn", "error"] }, createdAt: { gte: since } },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+      }),
+    ]);
+
+  const errors = [
+    ...failedTasks.map((t) => ({
+      id: `task-${t.id}`,
+      message: `${t.title}: ${t.error ?? "ошибка без описания"}`,
+      at: t.updatedAt.toISOString(),
+      source: agentName(t.agentId) ?? "Orchestrator",
+    })),
+    ...events
+      .filter((e) => e.level === "error")
+      .map((e) => ({ id: `event-${e.id}`, message: e.message, at: e.createdAt.toISOString(), source: e.scope })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 4);
+
+  const warnings = [
+    ...healthWarnings(health),
+    ...events.filter((e) => e.level === "warn").map((e) => ({ id: `event-${e.id}`, message: e.message })),
+  ].slice(0, 5);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    demo: false,
+    agents,
+    health,
+    screen: {
+      workingTasks: working.map((t) => ({ ...toTaskSummary(t), agentName: agentName(t.agentId) })),
+      queuedCount,
+      activeAgents: agents.filter((a) => a.activity === "working").length,
+      recentCompleted: completed.map((t) => ({ ...toTaskSummary(t), agentName: agentName(t.agentId) })),
+      products: {
+        total: productTotal,
+        latest: latestProducts.map((p) => ({
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          researchedAt: p.researchedAt.toISOString(),
+        })),
+      },
+      pendingApprovals,
+      failedLast24h: failed24,
+      errors,
+      warnings,
+    },
+  };
+}
