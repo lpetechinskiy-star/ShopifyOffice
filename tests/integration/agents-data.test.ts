@@ -32,7 +32,7 @@ describe("agents data layer", () => {
 
   it("derives working / queued / error from real tasks", async () => {
     await db.task.create({
-      data: { title: "Find products", agentId: "product-hunter", status: "working", progress: 40, startedAt: new Date() },
+      data: { title: "Find products", agentId: "product-hunter", status: "running", progress: 40, startedAt: new Date() },
     });
     await db.task.create({ data: { title: "Compute margins", agentId: "profit-analyst", status: "queued" } });
     await db.task.create({ data: { title: "Scan ads", agentId: "ad-strategist", status: "failed", error: "Timeout" } });
@@ -82,7 +82,7 @@ describe("agents data layer", () => {
     expect(empty.screen.queuedCount).toBe(0);
     expect(empty.screen.products.total).toBe(0);
 
-    await db.task.create({ data: { title: "Research", agentId: "market-analyst", status: "working", startedAt: new Date() } });
+    await db.task.create({ data: { title: "Research", agentId: "market-analyst", status: "running", startedAt: new Date() } });
     const snap = await getOfficeSnapshot();
     expect(snap.screen.workingTasks.map((t) => t.title)).toEqual(["Research"]);
     expect(snap.screen.activeAgents).toBe(1);

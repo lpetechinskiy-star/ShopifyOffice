@@ -1,17 +1,21 @@
 # Shopify AI Command Center
 
-Локальный центр управления Shopify-бизнесом: шесть специализированных AI-агентов, координатор (Orchestrator), виртуальный AI Office, очередь задач и подтверждение внешних действий. Работает на вашем MacBook, бесплатно, без облачных API.
+Локальный центр управления Shopify-бизнесом. Шесть AI-агентов и Orchestrator работают через очередь задач в SQLite. Есть виртуальный AI Office, исследование товаров, рынка и поставщиков, unit economics, рекламные концепции, материалы для магазина, Approval Center и статистика.
 
-> **Текущий статус: Этап 1 из 7 (Foundation) завершён.** Агенты пока не выполняют задачи: очередь и worker появятся на Этапе 2, локальная модель — на Этапе 3. Подробности — в [docs/PROGRESS.md](docs/PROGRESS.md).
+Всё работает на вашем MacBook бесплатно: локальная модель через Ollama, без облачных API и платных сервисов.
+
+> **Статус: Этап 2 + Premium 2.5D Redesign.** Агенты выполняют реальные задачи через worker и локальную модель. Что работает, а что нет — в [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Требования
 
 | Что | Зачем | Как установить |
 | --- | --- | --- |
 | macOS (Apple Silicon или Intel) | основная платформа | — |
-| Node.js 22 LTS (минимум 20.19) | запуск приложения | [nodejs.org](https://nodejs.org) или `brew install node@22` |
-| Git | контроль версий | `xcode-select --install` |
-| Ollama *(нужна с Этапа 3)* | локальная языковая модель | [ollama.com/download](https://ollama.com/download) |
+| Node.js 22 LTS (минимум 20.19) | приложение и worker | [nodejs.org](https://nodejs.org) или `brew install node@22` |
+| Git, Xcode Command Line Tools | установка зависимостей | `xcode-select --install` |
+| Ollama | локальная языковая модель для агентов | [ollama.com/download](https://ollama.com/download) |
+| Chromium для Playwright *(необязательно)* | чтение страниц, которые не отдаются обычным HTTP | `npx playwright install chromium` |
+| SearXNG *(необязательно)* | поиск в открытом вебе | свой локальный экземпляр, см. ниже |
 
 Платных сервисов и API-ключей не требуется.
 
@@ -19,74 +23,113 @@
 
 ```bash
 git clone <адрес-репозитория> shopify-ai-command-center
-cd shopify-ai-command-center
-npm install          # зависимости + генерация Prisma Client
-npm run setup        # создаёт data/command-center.db и применяет миграции
-npm run dev          # http://localhost:3000
 ```
 
-Для «рабочего» режима (быстрее, меньше памяти):
+```bash
+cd shopify-ai-command-center
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run setup
+```
+
+```bash
+npm run dev
+```
+
+* `npm install` ставит зависимости и генерирует Prisma Client.
+* `npm run setup` создаёт `data/command-center.db` и применяет миграции.
+* `npm run dev` запускает веб-интерфейс (http://localhost:3000) **и** фоновый worker одной командой. Ctrl+C останавливает оба: незавершённые задачи возвращаются в очередь.
+
+Режим «для работы» — быстрее и экономнее по памяти:
 
 ```bash
 npm run build && npm start
 ```
 
-Приложение работает, пока запущен процесс `npm run dev` / `npm start` и включён MacBook. Если компьютер выключен — ничего не выполняется.
+Задачи выполняются, только пока запущен `npm run dev` или `npm start` и MacBook не спит. После перезапуска worker продолжит прерванные задачи.
 
 ## Локальная модель (Ollama)
 
-Модель не устанавливается автоматически. После установки Ollama:
+Модели **не скачиваются автоматически**. Установите Ollama и выберите модель под объём памяти:
 
 ```bash
-ollama pull qwen2.5:7b     # MacBook с 16 ГБ RAM и больше
-# или
-ollama pull qwen2.5:3b     # MacBook с 8 ГБ RAM
+ollama pull qwen2.5:7b
 ```
 
-Индикатор **Ollama** внизу боковой панели станет зелёным, а в **Settings → System** появится список моделей. Все шесть агентов будут использовать одну общую модель — шесть тяжёлых моделей одновременно не запускаются.
+```bash
+ollama pull qwen2.5:3b
+```
+
+* `qwen2.5:7b` — для MacBook с 16 ГБ RAM и больше (лучшее качество).
+* `qwen2.5:3b` — для 8 ГБ RAM.
+
+Затем в **Settings → AI · Ollama** выберите установленную модель и нажмите **«Проверить модель»**. Все агенты используют одну общую модель. Одновременно выполняется не больше двух задач; лимит настраивается в Settings → Worker.
+
+Без модели приложение работает дальше: ручные расчёты unit economics, CSV-импорт, просмотр данных и экспорт. Задачи агентов завершатся понятной ошибкой с подсказкой, что сделать.
+
+## Источники данных
+
+* **Ваши ссылки.** Страницы товаров, конкурентов и поставщиков в поле «Ссылки» при запуске задачи.
+* **CSV-импорт.** Товары и поставщики (Product Research, Suppliers). Данные помечаются как «CSV, не проверено».
+* **SearXNG.** Необязательный. Укажите адрес своего экземпляра (например, `http://127.0.0.1:8080`, с включённым JSON-форматом) в Settings → Поиск. Без него агенты работают только по ссылкам и CSV.
+* **Playwright** (headless Chromium) открывает только публичные страницы.
+
+Приложение **не обходит** CAPTCHA, авторизацию, paywall, rate limits и запреты `robots.txt`. Такие источники помечаются как недоступные. Цены берутся только из машиночитаемой разметки страницы (schema.org, Open Graph) и никогда не угадываются. У каждого источника сохраняются URL, дата, способ получения и надёжность. Выводы разделены на факты, оценки и гипотезы.
+
+## Что приложение никогда не делает само
+
+* Не отправляет письма и сообщения: письма поставщикам — только черновики в Approval Center.
+* Не совершает покупок и платежей, не передаёт личные и платёжные данные.
+* Не изменяет Shopify-магазин и не запускает рекламу: интеграции не подключены. После одобрения вы применяете изменения вручную.
 
 ## Команды
 
 | Команда | Что делает |
 | --- | --- |
-| `npm run dev` | dev-сервер с hot reload |
-| `npm run build` / `npm start` | production-сборка и запуск |
+| `npm run dev` | веб-интерфейс (hot reload) + worker |
+| `npm run build` / `npm start` | production-сборка; запуск веб-интерфейса + worker |
+| `npm run dev:web` / `npm run worker` | только веб-интерфейс / только worker |
 | `npm run setup` / `npm run db:migrate` | применить миграции к локальной SQLite |
-| `npm run db:studio` | просмотр базы в Prisma Studio (локально в браузере) |
+| `npm run db:studio` | просмотр базы в Prisma Studio |
 | `npm run check` | typecheck + lint + unit/integration-тесты |
 | `npm run test:e2e` | сборка + Playwright UI-тесты (headless) |
 
-Перед первым `npm run test:e2e` установите браузер для тестов: `npx playwright install chromium`.
-
 ## Где хранятся данные
 
-* База: `data/command-center.db` (SQLite, в git не попадает).
+* База: `data/command-center.db` (SQLite, в git не попадает). Резервная копия — копия этого файла при остановленном приложении.
+* Экспорт CSV/JSON: Settings → Экспорт данных, а также кнопки на страницах Tasks, Products, Suppliers, Profit и Statistics.
 * Тесты используют отдельные файлы `data/test/*.db` и не трогают ваши данные.
-* Никакие данные не отправляются на сторонние серверы.
 
 ## Демо-режим
 
-В AI Office есть переключатель **Демо-режим**: он показывает анимации на демонстрационных данных. Такие данные помечены баннером и меткой `DEMO`, не записываются в базу и не участвуют в аналитике.
+Переключатель **Демо-режим** в AI Office показывает анимации на демонстрационных данных. Они помечены баннером и меткой `DEMO`, не записываются в базу и не участвуют в статистике.
 
 ## Структура
 
 ```
-prisma/            схема и миграции SQLite
-src/app/           страницы (App Router) и API (/api/system/status, /api/office)
-src/components/    ui (shadcn/ui), layout, office, agents, settings, common
-src/lib/agents/    реестр шести агентов, схема их настроек
-src/lib/data/      серверные загрузчики данных (только реальные данные из SQLite)
-src/lib/domain/    статусы задач/агентов/здоровья системы (Zod)
-src/lib/system/    проверки SQLite, Ollama, worker, браузера
-tests/             unit, integration (реальная SQLite), e2e (Playwright)
-docs/              архитектура и прогресс
+prisma/              схема и миграции SQLite
+scripts/dev.mjs      запуск веб-интерфейса и worker вместе
+src/app/             страницы (App Router), server actions, API (/api/system/status, /api/office, /api/export/[type])
+src/components/      ui (shadcn/ui), layout, office (2.5D сцена), overview, agents, products, profit, reports, statistics, settings
+src/lib/             реестр агентов и промпты, загрузчики данных, домен (Zod), расчёты unit economics, CSV
+src/server/          очередь, агенты, Orchestrator, Ollama, исследования (robots, extract, browser, search), approvals, экспорт
+src/worker/          фоновый процесс: heartbeat, слоты, отмена, восстановление
+tests/               unit, integration (реальная SQLite + fake Ollama), e2e (Playwright)
+docs/                архитектура и прогресс
 ```
 
 Подробнее — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Если что-то не работает
 
-* **«Схема не применена» / ошибка SQLite** — выполните `npm run db:migrate`.
-* **Ollama: «Не запущена»** — откройте приложение Ollama или выполните `ollama serve`.
-* **Ollama: «нет моделей»** — `ollama pull qwen2.5:7b`.
-* **`better-sqlite3` не собирается при `npm install`** — установите Xcode Command Line Tools: `xcode-select --install`, затем повторите `npm install`.
+* **Worker: «Остановлен» / «Нет ответа».** Запустите `npm run dev` (или отдельно `npm run worker`).
+* **Ollama: «Не запущена».** Откройте приложение Ollama или выполните `ollama serve`.
+* **«Модель не выбрана» / «не установлена».** `ollama pull qwen2.5:7b`, затем выберите модель в Settings.
+* **Playwright: «Не установлен».** `npx playwright install chromium` (или выключите браузер в Settings — тогда страницы читаются только обычным HTTP).
+* **Ошибка SQLite / «Схема не применена».** `npm run db:migrate`.
+* **`better-sqlite3` не собирается.** `xcode-select --install`, затем снова `npm install`.

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const AGENTS = ["product-hunter", "market-analyst", "supplier-manager", "ad-strategist", "profit-analyst", "store-manager"];
 
-test.describe("Shopify AI Command Center — Stage 1", () => {
+test.describe("Shopify AI Command Center", () => {
   test("sidebar lists all 13 sections and shows live system status", async ({ page }) => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Основная навигация" }).first();
@@ -18,8 +18,8 @@ test.describe("Shopify AI Command Center — Stage 1", () => {
     for (const id of AGENTS) {
       await expect(main.getByTestId(`workstation-${id}`)).toHaveAttribute("data-activity", "idle");
     }
-    const screen = main.getByTestId("wall-screen");
-    await expect(screen).toContainText("Нет активных задач");
+    const screen = main.getByTestId("wall-screen").filter({ visible: true });
+    await expect(screen).toContainText("Активных задач нет");
     await expect(screen).not.toContainText("DEMO");
   });
 
@@ -54,7 +54,7 @@ test.describe("Shopify AI Command Center — Stage 1", () => {
     await expect(page.locator("main").getByTestId("ai-office")).toBeVisible();
     await page.locator("main").getByTestId("demo-toggle").click();
     await expect(page.getByTestId("demo-banner")).toBeVisible();
-    await expect(page.getByTestId("wall-screen")).toContainText("DEMO");
+    await expect(page.getByTestId("wall-screen").filter({ visible: true })).toContainText("DEMO");
     await expect(page.getByTestId("workstation-product-hunter")).toHaveAttribute("data-activity", "working");
     await page.getByTestId("demo-toggle").click();
     await expect(page.getByTestId("demo-banner")).toBeHidden();
@@ -72,7 +72,75 @@ test.describe("Shopify AI Command Center — Stage 1", () => {
     const body = await res.json();
     const state = Object.fromEntries(body.components.map((c: { id: string; state: string }) => [c.id, c.state]));
     expect(state.database).toBe("ok");
-    expect(state.worker).toBe("not_configured");
-    expect(state.browser).toBe("not_configured");
+    // No worker runs during UI tests; it must say so instead of pretending.
+    expect(state.worker).toBe("offline");
+    // Ollama is not available in CI: reported honestly, never "ok".
+    expect(state.ollama).not.toBe("ok");
+    expect(["ok", "not_configured", "warning"]).toContain(state.browser);
+  });
+
+  test("overview KPIs come from SQLite and start at zero", async ({ page }) => {
+    await page.goto("/");
+    const kpis = page.locator("main").getByTestId("kpi-row");
+    await expect(kpis).toBeVisible();
+    await expect(kpis.getByTestId("kpi-tasks-today")).toContainText("0");
+    await expect(page.locator("main").getByTestId("system-bar")).toContainText("SQLite");
+  });
+
+  test("statistics show an honest empty state without data", async ({ page }) => {
+    await page.goto("/statistics");
+    await expect(page.locator("main").getByText("Пока недостаточно данных")).toBeVisible();
+  });
+
+  test("a mission becomes a queued DAG that can be cancelled", async ({ page }) => {
+    await page.goto("/");
+    const form = page.locator("main").getByTestId("mission-form");
+    await form.getByRole("textbox").first().fill("Найди товары для владельцев собак для рынка США");
+    await form.getByRole("button", { name: "Запустить" }).click();
+    await expect(form.getByRole("status")).toContainText("Миссия создана", { timeout: 90_000 });
+    await form.getByRole("link", { name: "Открыть план" }).click();
+    await expect(page).toHaveURL(/\/tasks\//);
+    await expect(page.locator("main").getByTestId("task-logs")).toContainText("очередь");
+
+    page.once("dialog", (d) => void d.accept());
+    await page.locator("main").getByTestId("cancel-task").click();
+    await expect(page.locator("main").getByText("Cancelled").first()).toBeVisible();
+
+    await page.goto("/tasks");
+    await expect(page.locator("main").getByTestId("tasks-table")).toBeVisible();
+
+    const csv = await page.request.get("/api/export/tasks?format=csv");
+    expect(csv.ok()).toBe(true);
+    expect(await csv.text()).toContain("cancelled");
+  });
+
+  test("profit calculator is deterministic and never guesses missing inputs", async ({ page }) => {
+    await page.goto("/profit");
+    const calc = page.locator("main").getByTestId("profit-calculator");
+    await calc.getByTestId("calc-retailPrice").fill("40");
+    await calc.getByTestId("calc-costPrice").fill("8");
+    await expect(page.locator("main").getByTestId("profit-result")).toContainText("—");
+    const values: Record<string, string> = { shippingCost: "4", cpa: "12", paymentFeePercent: "2.9", paymentFeeFixed: "0.3", platformFeePercent: "2", taxPercent: "5", otherCostPerOrder: "1" };
+    for (const [k, v] of Object.entries(values)) await calc.getByTestId(`calc-${k}`).fill(v);
+    await expect(page.locator("main").getByTestId("profit-result")).toContainText("$10.74");
+    await expect(page.locator("main").getByTestId("profit-result")).toContainText("$22.74");
+  });
+
+  test("store and settings do not pretend integrations are connected", async ({ page }) => {
+    await page.goto("/store");
+    await expect(page.getByTestId("shopify-status").filter({ visible: true })).toContainText("Не подключён");
+    await page.goto("/settings");
+    await expect(page.getByTestId("integrations").filter({ visible: true })).toContainText("Не подключено");
+    const main = page.locator("main");
+    await expect(main.getByTestId("settings-ai")).toBeVisible();
+    await main.getByTestId("ollama-test").getByRole("button").click();
+    await expect(main.getByTestId("ollama-test").getByRole("status")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("agent page shows the real system prompt", async ({ page }) => {
+    await page.goto("/agents/store-manager");
+    await expect(page.locator("main").getByTestId("system-prompt")).toContainText("Store Manager");
+    const main = page.locator("main");
+    await expect(main.getByTestId("launch-store-manager").or(main.getByText("Этому агенту нужен товар")).first()).toBeVisible();
   });
 });

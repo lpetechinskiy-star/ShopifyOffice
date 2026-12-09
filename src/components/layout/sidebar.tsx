@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useState } from "react";
@@ -30,8 +31,13 @@ function Brand({ compact }: { compact: boolean }) {
   );
 }
 
-function NavList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
+/** Reads the URL, so it streams in behind Suspense (the fallback is the same list without a highlight). */
+function NavList(props: { compact: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  return <NavItems {...props} pathname={pathname} />;
+}
+
+function NavItems({ compact, onNavigate, pathname }: { compact: boolean; onNavigate?: () => void; pathname: string | null }) {
   const { status } = useSystemStatus();
   const counters: Record<string, { value: number; tone: "approval" | "working" } | undefined> = {
     "/approvals": status?.pendingApprovals ? { value: status.pendingApprovals, tone: "approval" } : undefined,
@@ -45,7 +51,7 @@ function NavList({ compact, onNavigate }: { compact: boolean; onNavigate?: () =>
           {!compact && <div className="mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground/70 uppercase">{NAV_GROUP_LABEL[group]}</div>}
           <div className="flex flex-col gap-0.5">
             {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
-              const active = isActivePath(pathname, item.href);
+              const active = pathname !== null && isActivePath(pathname, item.href);
               const Icon = item.icon;
               const counter = counters[item.href];
               const link = (
@@ -138,7 +144,9 @@ function SidebarBody({ compact, onNavigate }: { compact: boolean; onNavigate?: (
     <div className="flex h-full flex-col gap-5 px-3 py-4">
       <Brand compact={compact} />
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-        <NavList compact={compact} onNavigate={onNavigate} />
+        <Suspense fallback={<NavItems compact={compact} pathname={null} />}>
+          <NavList compact={compact} onNavigate={onNavigate} />
+        </Suspense>
       </div>
       <SystemFooter compact={compact} />
     </div>

@@ -33,9 +33,9 @@ describe("deriveAgentActivity", () => {
     expect(deriveAgentActivity({ ...base, enabled: false, queuedTasks: 2 })).toBe("disabled");
   });
 
-  it("flags a failed or interrupted last task", () => {
+  it("flags a failed last task, but not a cancelled one", () => {
     expect(deriveAgentActivity({ ...base, lastFinishedStatus: "failed" })).toBe("error");
-    expect(deriveAgentActivity({ ...base, lastFinishedStatus: "interrupted" })).toBe("error");
+    expect(deriveAgentActivity({ ...base, lastFinishedStatus: "cancelled" })).toBe("idle");
     expect(deriveAgentActivity({ ...base, lastFinishedStatus: "completed" })).toBe("idle");
   });
 });

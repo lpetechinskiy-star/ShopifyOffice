@@ -11,10 +11,10 @@ import { cn } from "@/lib/utils";
  * SQLite; empty states say plainly that there is nothing yet.
  */
 
-function Kpi({ label, value, tone }: { label: string; value: number; tone: "ok" | "info" | "warn" | "error" }) {
+function Kpi({ label, value, tone, title }: { label: string; value: number; tone: "ok" | "info" | "warn" | "error"; title?: string }) {
   const color = value === 0 ? "text-screen-foreground/70" : { ok: "text-status-working", info: "text-status-queued", warn: "text-status-approval", error: "text-status-error" }[tone];
   return (
-    <div className="min-w-0 rounded-md border border-screen-border/70 bg-screen-panel px-2 py-1.5">
+    <div className="min-w-0 rounded-md border border-screen-border/70 bg-screen-panel px-2 py-1.5" title={title}>
       <div className={cn("font-mono text-[17px] leading-none font-medium tabular-nums", color)}>{value}</div>
       <div className="mt-1 truncate text-[10px] text-screen-muted">{label}</div>
     </div>
@@ -71,7 +71,7 @@ export function WallScreen({
         <Kpi label="В работе" value={data.workingTasks.length} tone="ok" />
         <Kpi label="В очереди" value={data.queuedCount} tone="info" />
         <Kpi label="Решения" value={data.pendingApprovals} tone="warn" />
-        <Kpi label="Ошибки 24ч" value={data.failedLast24h} tone="error" />
+        <Kpi label="Ошибки" value={data.failedLast24h} tone="error" title="Ошибки за последние 24 часа" />
       </div>
 
       <div className="mt-2 grid min-h-0 flex-1 grid-cols-1 gap-2 @[400px]:grid-cols-2">
