@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { db, ensureDbReady } from "@/lib/db";
+import { db } from "@/lib/db";
 import { AGENTS, AGENT_IDS, type AgentId } from "@/lib/agents/registry";
 import { deriveAgentActivity } from "@/lib/domain/agent-status";
 import { FINISHED_TASK_STATUSES } from "@/lib/domain/task";

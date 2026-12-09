@@ -15,32 +15,38 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+export type NavGroup = "workspace" | "commerce" | "operations";
+
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Development stage in which the module becomes functional */
-  stage: number;
+  group: NavGroup;
 }
 
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
+  workspace: "Workspace",
+  commerce: "Commerce",
+  operations: "Operations",
+};
+
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, stage: 1 },
-  { href: "/office", label: "AI Office", icon: Building2, stage: 1 },
-  { href: "/agents", label: "Agents", icon: Bot, stage: 1 },
-  { href: "/products", label: "Product Research", icon: PackageSearch, stage: 5 },
-  { href: "/market", label: "Market Intelligence", icon: Radar, stage: 5 },
-  { href: "/suppliers", label: "Suppliers", icon: Truck, stage: 5 },
-  { href: "/advertising", label: "Advertising", icon: Megaphone, stage: 5 },
-  { href: "/profit", label: "Profit Analytics", icon: Calculator, stage: 5 },
-  { href: "/store", label: "Store Management", icon: Store, stage: 5 },
-  { href: "/tasks", label: "Tasks & Reports", icon: ListChecks, stage: 2 },
-  { href: "/approvals", label: "Approval Center", icon: ShieldCheck, stage: 6 },
-  { href: "/statistics", label: "Statistics", icon: ChartColumn, stage: 6 },
-  { href: "/settings", label: "Settings", icon: Settings, stage: 1 },
+  { href: "/", label: "Overview", icon: LayoutDashboard, group: "workspace" },
+  { href: "/office", label: "AI Office", icon: Building2, group: "workspace" },
+  { href: "/agents", label: "Agents", icon: Bot, group: "workspace" },
+  { href: "/products", label: "Product Research", icon: PackageSearch, group: "commerce" },
+  { href: "/market", label: "Market Intelligence", icon: Radar, group: "commerce" },
+  { href: "/suppliers", label: "Suppliers", icon: Truck, group: "commerce" },
+  { href: "/advertising", label: "Advertising", icon: Megaphone, group: "commerce" },
+  { href: "/profit", label: "Profit Analytics", icon: Calculator, group: "commerce" },
+  { href: "/store", label: "Store Management", icon: Store, group: "commerce" },
+  { href: "/tasks", label: "Tasks & Reports", icon: ListChecks, group: "operations" },
+  { href: "/approvals", label: "Approval Center", icon: ShieldCheck, group: "operations" },
+  { href: "/statistics", label: "Statistics", icon: ChartColumn, group: "operations" },
+  { href: "/settings", label: "Settings", icon: Settings, group: "operations" },
 ];
 
-export const APP_VERSION = "0.1.0";
-export const CURRENT_STAGE = 1;
+export const APP_VERSION = "0.2.0";
 
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";

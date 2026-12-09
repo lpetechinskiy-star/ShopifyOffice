@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import { usePolling } from "@/hooks/use-polling";
 import type { SystemHealth } from "@/lib/domain/health";
 
-export type SystemStatusResponse = SystemHealth & { pendingApprovals: number | null };
+export type SystemStatusResponse = SystemHealth & { pendingApprovals: number | null; runningTasks: number | null };
 
 interface SystemStatusContextValue {
   status: SystemStatusResponse | null;

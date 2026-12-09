@@ -15,7 +15,7 @@ export function ErrorPanel({
   onRetry?: () => void;
 }) {
   return (
-    <div role="alert" className="rounded-xl border border-[oklch(0.88_0.06_20)] bg-[oklch(0.985_0.012_20)] p-5">
+    <div role="alert" className="rounded-xl border border-status-error/30 bg-status-error/8 p-5">
       <div className="flex items-start gap-3">
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-status-error" />
         <div className="min-w-0 flex-1">

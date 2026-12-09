@@ -33,6 +33,9 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
     throw new AppError("DB_UNAVAILABLE", `База данных: ${database?.summary ?? "недоступна"}`, 503, database?.hint);
   }
   const since = new Date(Date.now() - DAY_MS);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const notWorkflow = { kind: { not: "orchestrator.workflow" } };
 
   const [agents, working, queuedCount, completed, productTotal, latestProducts, pendingApprovals, failed24, failedTasks, events] =
     await Promise.all([
@@ -51,6 +54,18 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
         take: 5,
       }),
     ]);
+  const [tasksToday, completedToday, completedTotal, failedToday, workflowRows] = await Promise.all([
+    db.task.count({ where: { ...notWorkflow, createdAt: { gte: today } } }),
+    db.task.count({ where: { ...notWorkflow, status: "completed", completedAt: { gte: today } } }),
+    db.task.count({ where: { ...notWorkflow, status: "completed" } }),
+    db.task.count({ where: { ...notWorkflow, status: "failed", completedAt: { gte: today } } }),
+    db.task.findMany({
+      where: { kind: "orchestrator.workflow" },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      include: { children: { select: { status: true } } },
+    }),
+  ]);
 
   const errors = [
     ...failedTasks.map((t) => ({
@@ -76,6 +91,25 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
     demo: false,
     agents,
     health,
+    kpis: {
+      activeAgents: agents.filter((a) => a.activity === "working").length,
+      enabledAgents: agents.filter((a) => a.enabled).length,
+      tasksToday,
+      completedToday,
+      completedTotal,
+      failedToday,
+      healthyComponents: health.components.filter((c) => c.state === "ok").length,
+      totalComponents: health.components.length,
+    },
+    workflows: workflowRows.map((w) => ({
+      id: w.id,
+      title: w.title,
+      status: toTaskSummary(w).status,
+      progress: w.progress,
+      steps: w.children.length,
+      doneSteps: w.children.filter((c) => c.status === "completed").length,
+      createdAt: w.createdAt.toISOString(),
+    })),
     screen: {
       workingTasks: working.map((t) => ({ ...toTaskSummary(t), agentName: agentName(t.agentId) })),
       queuedCount,

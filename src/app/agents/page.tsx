@@ -6,7 +6,7 @@ import { AGENTS } from "@/lib/agents/registry";
 import { getAgentsOverview } from "@/lib/data/agents";
 import type { AgentOverview } from "@/lib/data/types";
 import { PageHeader } from "@/components/layout/page-header";
-import { AgentAvatar } from "@/components/office/agent-figure";
+import { AgentAvatar } from "@/components/office/person";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 

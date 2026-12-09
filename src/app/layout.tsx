@@ -12,12 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f8f7f4",
+  themeColor: "#0f1412",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className={`${GeistSans.variable} ${GeistMono.variable} h-full`}>
+    <html lang="ru" className={`dark ${GeistSans.variable} ${GeistMono.variable} h-full`}>
       <body className="min-h-full font-sans">
         <TooltipProvider>
           <SystemStatusProvider>

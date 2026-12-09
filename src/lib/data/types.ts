@@ -42,12 +42,36 @@ export interface WallScreenData {
   warnings: { id: string; message: string }[];
 }
 
+export interface OverviewKpis {
+  activeAgents: number;
+  enabledAgents: number;
+  tasksToday: number;
+  completedToday: number;
+  completedTotal: number;
+  failedToday: number;
+  /** Components in state "ok" out of all checked */
+  healthyComponents: number;
+  totalComponents: number;
+}
+
+export interface WorkflowSummary {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  progress: number;
+  steps: number;
+  doneSteps: number;
+  createdAt: string;
+}
+
 export interface OfficeSnapshot {
   generatedAt: string;
   demo: boolean;
   agents: AgentOverview[];
   screen: WallScreenData;
   health: SystemHealth;
+  kpis: OverviewKpis;
+  workflows: WorkflowSummary[];
 }
 
 export interface AgentStats {

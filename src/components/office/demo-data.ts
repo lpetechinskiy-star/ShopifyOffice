@@ -47,6 +47,19 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
       { id: "profit-analyst", enabled: true, activity: "queued", activeTask: null, queuedCount: 2, pendingApprovals: 0 },
       { id: "store-manager", enabled: true, activity: "idle", activeTask: null, queuedCount: 0, pendingApprovals: 0 },
     ],
+    kpis: {
+      activeAgents: 3,
+      enabledAgents: 6,
+      tasksToday: 9,
+      completedToday: 4,
+      completedTotal: 4,
+      failedToday: 0,
+      healthyComponents: 4,
+      totalComponents: 4,
+    },
+    workflows: [
+      { id: "demo-wf", title: "[DEMO] Найти evergreen-товары для дома", status: "running", progress: 43, steps: 7, doneSteps: 3, createdAt: ago(18) },
+    ],
     screen: {
       workingTasks: [
         { ...hunter, agentName: "Mira" },

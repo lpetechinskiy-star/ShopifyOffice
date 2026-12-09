@@ -8,50 +8,52 @@
  * four semantic status colours used consistently across the app.
  */
 :root {
+  color-scheme: dark;
   --radius: 0.75rem;
 
-  --background: oklch(0.982 0.003 85);
-  --foreground: oklch(0.22 0.008 270);
-  --card: oklch(1 0 0);
+  /* Graphite surfaces with a faint green undertone, so the Shopify green
+     accent sits naturally instead of glowing on pure black. */
+  --background: oklch(0.158 0.006 165);
+  --foreground: oklch(0.945 0.006 120);
+  --card: oklch(0.198 0.007 165);
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --elevated: oklch(0.235 0.008 165);
+  --popover: oklch(0.225 0.008 165);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.24 0.012 270);
-  --primary-foreground: oklch(0.985 0.002 85);
-  --secondary: oklch(0.955 0.004 85);
+  --primary: oklch(0.79 0.155 128);
+  --primary-foreground: oklch(0.2 0.04 135);
+  --secondary: oklch(0.255 0.008 165);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.958 0.004 85);
-  --muted-foreground: oklch(0.52 0.01 270);
-  --accent: oklch(0.95 0.005 85);
+  --muted: oklch(0.235 0.007 165);
+  --muted-foreground: oklch(0.69 0.012 150);
+  --accent: oklch(0.265 0.01 165);
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.58 0.2 25);
-  --border: oklch(0.915 0.005 85);
-  --input: oklch(0.9 0.006 85);
-  --ring: oklch(0.62 0.12 165);
+  --destructive: oklch(0.64 0.19 24);
+  --border: oklch(0.285 0.008 165);
+  --input: oklch(0.31 0.009 165);
+  --ring: oklch(0.79 0.155 128);
 
-  --brand: oklch(0.6 0.12 165);
-  --brand-soft: oklch(0.95 0.035 165);
+  /* Shopify green: #95BF47-like accent and a deeper companion */
+  --brand: oklch(0.79 0.155 128);
+  --brand-deep: oklch(0.52 0.11 155);
+  --brand-soft: oklch(0.79 0.155 128 / 0.12);
 
-  --sidebar: oklch(0.968 0.004 85);
+  --sidebar: oklch(0.138 0.006 165);
   --sidebar-foreground: var(--foreground);
-  --sidebar-border: oklch(0.91 0.005 85);
-  --sidebar-accent: oklch(1 0 0);
+  --sidebar-border: oklch(0.24 0.007 165);
+  --sidebar-accent: oklch(0.215 0.008 165);
 
-  --status-working: oklch(0.64 0.15 158);
-  --status-queued: oklch(0.6 0.13 250);
-  --status-approval: oklch(0.74 0.15 75);
-  --status-error: oklch(0.62 0.19 20);
-  --status-idle: oklch(0.7 0.01 270);
+  --status-working: oklch(0.79 0.155 128);
+  --status-queued: oklch(0.72 0.11 240);
+  --status-approval: oklch(0.82 0.14 80);
+  --status-error: oklch(0.68 0.18 24);
+  --status-idle: oklch(0.58 0.012 160);
 
-  --office-wall: oklch(0.955 0.006 80);
-  --office-wall-shade: oklch(0.925 0.008 80);
-  --office-floor: oklch(0.935 0.01 75);
-  --office-floor-line: oklch(0.905 0.012 75);
-  --screen: oklch(0.2 0.012 260);
-  --screen-panel: oklch(0.25 0.014 260);
-  --screen-border: oklch(0.32 0.015 260);
-  --screen-foreground: oklch(0.94 0.005 260);
-  --screen-muted: oklch(0.66 0.015 260);
+  --screen: oklch(0.13 0.012 200);
+  --screen-panel: oklch(0.18 0.014 195);
+  --screen-border: oklch(0.27 0.016 195);
+  --screen-foreground: oklch(0.94 0.01 150);
+  --screen-muted: oklch(0.66 0.02 180);
 }
 
 @theme inline {
@@ -77,7 +79,9 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
   --color-brand-soft: var(--brand-soft);
+  --color-elevated: var(--elevated);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
@@ -89,10 +93,6 @@
   --color-status-error: var(--status-error);
   --color-status-idle: var(--status-idle);
 
-  --color-office-wall: var(--office-wall);
-  --color-office-wall-shade: var(--office-wall-shade);
-  --color-office-floor: var(--office-floor);
-  --color-office-floor-line: var(--office-floor-line);
   --color-screen: var(--screen);
   --color-screen-panel: var(--screen-panel);
   --color-screen-border: var(--screen-border);
@@ -105,8 +105,8 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
 
-  --shadow-soft: 0 1px 2px oklch(0.2 0.01 270 / 0.04), 0 4px 16px -4px oklch(0.2 0.01 270 / 0.06);
-  --shadow-lift: 0 2px 4px oklch(0.2 0.01 270 / 0.05), 0 12px 32px -8px oklch(0.2 0.01 270 / 0.14);
+  --shadow-soft: 0 1px 0 oklch(1 0 0 / 0.04) inset, 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px -12px oklch(0 0 0 / 0.5);
+  --shadow-lift: 0 1px 0 oklch(1 0 0 / 0.06) inset, 0 2px 4px oklch(0 0 0 / 0.35), 0 18px 40px -14px oklch(0 0 0 / 0.65);
 
   --animate-pulse-ring: pulse-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
@@ -116,40 +116,48 @@
   80%, 100% { transform: scale(2.4); opacity: 0; }
 }
 
-/* Office character animations — only applied while an agent has a working task. */
+/* Office animations — applied only to stations whose agent has a running
+   task (class .is-working), and disabled entirely for reduced motion. */
 @keyframes office-bob {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-1.2px); }
+  50% { transform: translateY(-1px); }
 }
-@keyframes office-type-left {
+@keyframes office-type-a {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-1.6px); }
+  50% { transform: translateY(-1.5px); }
 }
-@keyframes office-type-right {
-  0%, 100% { transform: translateY(-1.6px); }
+@keyframes office-type-b {
+  0%, 100% { transform: translateY(-1.5px); }
   50% { transform: translateY(0); }
 }
 @keyframes office-glow {
   0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.9; }
+  50% { opacity: 0.95; }
+}
+@keyframes office-scroll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-12px); }
 }
 @keyframes office-blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.1); }
+  0%, 94%, 100% { transform: scaleY(1); }
+  96.5% { transform: scaleY(0.1); }
 }
 
-.office-working .office-head { animation: office-bob 2.6s ease-in-out infinite; transform-box: fill-box; }
-.office-working .office-hand-l { animation: office-type-left 0.42s ease-in-out infinite; transform-box: fill-box; }
-.office-working .office-hand-r { animation: office-type-right 0.42s ease-in-out infinite; transform-box: fill-box; }
-.office-working .office-glow { animation: office-glow 2.4s ease-in-out infinite; }
-.office-eyes { animation: office-blink 5.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.is-working .office-head { animation: office-bob 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+.is-working .office-hand-a { animation: office-type-a 0.46s ease-in-out infinite; transform-box: fill-box; }
+.is-working .office-hand-b { animation: office-type-b 0.46s ease-in-out infinite; transform-box: fill-box; }
+.is-working .office-glow { animation: office-glow 2.8s ease-in-out infinite; }
+.is-working .office-lines { animation: office-scroll 2.4s linear infinite; }
+.office-eyes { animation: office-blink 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 
 @media (prefers-reduced-motion: reduce) {
-  .office-working .office-head,
-  .office-working .office-hand-l,
-  .office-working .office-hand-r,
-  .office-working .office-glow,
-  .office-eyes { animation: none; }
+  .is-working .office-head,
+  .is-working .office-hand-a,
+  .is-working .office-hand-b,
+  .is-working .office-glow,
+  .is-working .office-lines,
+  .office-eyes,
+  .animate-pulse-ring { animation: none !important; }
 }
 
 @layer base {
@@ -165,6 +173,14 @@
     font-feature-settings: "ss01", "cv11";
   }
   ::selection {
-    background: oklch(0.6 0.12 165 / 0.2);
+    background: oklch(0.79 0.155 128 / 0.3);
+  }
+  :focus-visible {
+    outline-color: var(--ring);
+  }
+  /* Thin, quiet scrollbars on dark surfaces */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.35 0.01 165) transparent;
   }
 }

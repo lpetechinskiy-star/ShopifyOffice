@@ -3,7 +3,8 @@
  *
  * Roles, capabilities and tool permissions live in code (versioned in git).
  * User-editable settings (enabled, temperature, retries, notes) live in the
- * Agent table. System prompts and JSON output schemas are added in Stage 3.
+ * Agent table. System prompts live in src/lib/agents/prompts.ts and task
+ * runners (with Zod output schemas) in src/server/agents.
  */
 
 export const AGENT_IDS = [
@@ -21,28 +22,37 @@ export function isAgentId(value: string): value is AgentId {
   return (AGENT_IDS as readonly string[]).includes(value);
 }
 
-/** Tools an agent may be granted. `stage` = development stage that implements it. */
+/** Tools an agent may be granted (enforced by its task runner). */
 export const TOOLS = {
-  "db.read": { label: "Чтение общей базы", stage: 2 },
-  "db.write_findings": { label: "Сохранение результатов и источников", stage: 2 },
-  "llm.generate": { label: "Локальная модель (Ollama)", stage: 3 },
-  "browser.fetch_page": { label: "Фоновая загрузка страниц (headless)", stage: 4 },
-  "import.manual_url": { label: "Ручной ввод URL", stage: 5 },
-  "import.csv": { label: "Импорт CSV", stage: 5 },
-  "calc.unit_economics": { label: "Финансовые расчёты (TypeScript)", stage: 5 },
-  "approval.request": { label: "Запрос подтверждения пользователя", stage: 6 },
+  "db.read": { label: "Чтение общей базы" },
+  "db.write_findings": { label: "Сохранение результатов и источников" },
+  "llm.generate": { label: "Локальная модель (Ollama)" },
+  "browser.fetch_page": { label: "Фоновая загрузка страниц (headless, robots.txt)" },
+  "search.searxng": { label: "Поиск через ваш SearXNG (если настроен)" },
+  "import.manual_url": { label: "Ручной ввод URL" },
+  "import.csv": { label: "Импорт CSV" },
+  "calc.unit_economics": { label: "Финансовые расчёты (TypeScript)" },
+  "approval.request": { label: "Запрос подтверждения пользователя" },
 } as const;
 
 export type ToolId = keyof typeof TOOLS;
 
 export type HairStyle = "bob" | "short" | "bun" | "curly" | "long" | "buzz";
-export type DeskProp = "plant" | "mug" | "books" | "notebook" | "calculator" | "box";
+export type Outfit = "blazer" | "shirt" | "hoodie" | "turtleneck" | "vest" | "cardigan";
+export type Accessory = "none" | "glasses" | "headset" | "beard" | "earrings";
+/** Role prop on the desk: tells at a glance what the agent does. */
+export type DeskProp = "magnifier" | "chart" | "parcels" | "phone-rig" | "calculator" | "shop-bag";
 
 export interface AgentAppearance {
   skin: string;
   hair: string;
   hairStyle: HairStyle;
+  outfit: Outfit;
+  /** Main clothing colour */
   shirt: string;
+  /** Secondary clothing colour (collar, inner layer) */
+  trim: string;
+  accessory: Accessory;
   /** Accent used for the screen glow and UI highlights */
   accent: string;
   prop: DeskProp;
@@ -89,8 +99,8 @@ export const AGENTS: readonly AgentDefinition[] = [
       "Не придумывать спрос, продажи и объёмы рынка",
       "Явно указывать нехватку данных",
     ],
-    allowedTools: ["db.read", "db.write_findings", "llm.generate", "browser.fetch_page", "import.manual_url", "import.csv"],
-    appearance: { skin: "#E8B996", hair: "#2B2523", hairStyle: "bob", shirt: "#3F7D6E", accent: "#34D399", prop: "plant" },
+    allowedTools: ["db.read", "db.write_findings", "llm.generate", "search.searxng", "browser.fetch_page", "import.manual_url", "import.csv"],
+    appearance: { skin: "#E6B48F", hair: "#231C1A", hairStyle: "bob", outfit: "blazer", shirt: "#2F5D50", trim: "#E9E4D8", accessory: "earrings", accent: "#95BF47", prop: "magnifier" },
   },
   {
     id: "market-analyst",
@@ -113,8 +123,8 @@ export const AGENTS: readonly AgentDefinition[] = [
       "Источники и дата получения данных",
     ],
     guardrails: ["Не выдавать предположения за подтверждённые факты"],
-    allowedTools: ["db.read", "db.write_findings", "llm.generate", "browser.fetch_page", "import.manual_url", "import.csv"],
-    appearance: { skin: "#C68B65", hair: "#1F1A17", hairStyle: "short", shirt: "#3B5B8C", accent: "#60A5FA", prop: "notebook" },
+    allowedTools: ["db.read", "db.write_findings", "llm.generate", "search.searxng", "browser.fetch_page", "import.manual_url"],
+    appearance: { skin: "#C48863", hair: "#1B1715", hairStyle: "short", outfit: "shirt", shirt: "#3D5F8F", trim: "#DCE4EE", accessory: "glasses", accent: "#5EA9E6", prop: "chart" },
   },
   {
     id: "supplier-manager",
@@ -139,8 +149,8 @@ export const AGENTS: readonly AgentDefinition[] = [
       "Не называть поставщика проверенным без фактической проверки",
       "Не отправлять сообщения без подтверждения",
     ],
-    allowedTools: ["db.read", "db.write_findings", "llm.generate", "browser.fetch_page", "import.manual_url", "import.csv", "approval.request"],
-    appearance: { skin: "#F1C9A5", hair: "#8A5A3B", hairStyle: "curly", shirt: "#7A5C3E", accent: "#FBBF24", prop: "box" },
+    allowedTools: ["db.read", "db.write_findings", "llm.generate", "search.searxng", "browser.fetch_page", "import.manual_url", "import.csv", "approval.request"],
+    appearance: { skin: "#F0C7A2", hair: "#7C4F33", hairStyle: "curly", outfit: "hoodie", shirt: "#8A6B45", trim: "#C9B28C", accessory: "none", accent: "#E3A44A", prop: "parcels" },
   },
   {
     id: "ad-strategist",
@@ -165,8 +175,8 @@ export const AGENTS: readonly AgentDefinition[] = [
       "Не заявлять об эффективности без реальных данных",
       "Не запускать рекламу автоматически",
     ],
-    allowedTools: ["db.read", "db.write_findings", "llm.generate", "browser.fetch_page", "import.manual_url", "approval.request"],
-    appearance: { skin: "#DDA47E", hair: "#4A2C2A", hairStyle: "long", shirt: "#8C4A6B", accent: "#F472B6", prop: "mug" },
+    allowedTools: ["db.read", "db.write_findings", "llm.generate"],
+    appearance: { skin: "#D9A07A", hair: "#3E2421", hairStyle: "long", outfit: "turtleneck", shirt: "#9A4E5C", trim: "#9A4E5C", accessory: "headset", accent: "#E97A8C", prop: "phone-rig" },
   },
   {
     id: "profit-analyst",
@@ -192,8 +202,8 @@ export const AGENTS: readonly AgentDefinition[] = [
       "Не выдумывать комиссии и налоги",
       "Помечать неизвестные параметры",
     ],
-    allowedTools: ["db.read", "db.write_findings", "calc.unit_economics", "llm.generate"],
-    appearance: { skin: "#B9784F", hair: "#141211", hairStyle: "buzz", shirt: "#2F4858", accent: "#A78BFA", prop: "calculator" },
+    allowedTools: ["db.read", "db.write_findings", "calc.unit_economics"],
+    appearance: { skin: "#A86D47", hair: "#121010", hairStyle: "buzz", outfit: "vest", shirt: "#3A4B57", trim: "#EDEDE6", accessory: "beard", accent: "#4FC3A1", prop: "calculator" },
   },
   {
     id: "store-manager",
@@ -214,7 +224,7 @@ export const AGENTS: readonly AgentDefinition[] = [
       "Изменения магазина только после подтверждения",
     ],
     allowedTools: ["db.read", "db.write_findings", "llm.generate", "browser.fetch_page", "import.manual_url", "approval.request"],
-    appearance: { skin: "#EDBE98", hair: "#C9A26B", hairStyle: "bun", shirt: "#5C6B4E", accent: "#2DD4BF", prop: "books" },
+    appearance: { skin: "#EBBC96", hair: "#C49A62", hairStyle: "bun", outfit: "cardigan", shirt: "#5D6B4C", trim: "#EFE8DA", accessory: "none", accent: "#D9B85F", prop: "shop-bag" },
   },
 ];
 

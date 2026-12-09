@@ -14,10 +14,10 @@ const TASK_TONE: Record<TaskStatus, DotTone> = {
 };
 
 const PILL: Record<DotTone, string> = {
-  ok: "bg-[oklch(0.96_0.03_158)] text-[oklch(0.42_0.1_158)]",
-  warning: "bg-[oklch(0.965_0.045_85)] text-[oklch(0.47_0.1_65)]",
-  error: "bg-[oklch(0.965_0.025_20)] text-[oklch(0.5_0.17_22)]",
-  info: "bg-[oklch(0.96_0.025_250)] text-[oklch(0.45_0.12_255)]",
+  ok: "bg-status-working/12 text-status-working",
+  warning: "bg-status-approval/12 text-status-approval",
+  error: "bg-status-error/12 text-status-error",
+  info: "bg-status-queued/12 text-status-queued",
   neutral: "bg-muted text-muted-foreground",
 };
 

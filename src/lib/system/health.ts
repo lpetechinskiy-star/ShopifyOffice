@@ -204,7 +204,7 @@ export async function checkBrowser(): Promise<ComponentHealth> {
     id: "browser",
     label: "Playwright",
     state: "ok",
-    summary: info?.browserLaunched ? `Открыт · страниц: ${info.browserPages}` : "Готов (headless, запускается по требованию)",
+    summary: info?.browserLaunched ? `Открыт · страниц: ${info.browserPages}` : "Готов · headless",
     details: { path: installed.path },
   };
 }

@@ -5,9 +5,8 @@ import { Suspense } from "react";
 import { ChevronLeft, ExternalLink } from "lucide-react";
 import { AGENTS, TOOLS, getAgentDefinition, isAgentId, type AgentDefinition } from "@/lib/agents/registry";
 import { getAgentDetail } from "@/lib/data/agents";
-import { CURRENT_STAGE } from "@/lib/navigation";
 import { formatDateTime, formatDuration, formatPercent, formatRelative } from "@/lib/format";
-import { AgentAvatar } from "@/components/office/agent-figure";
+import { AgentAvatar } from "@/components/office/person";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { TaskList } from "@/components/agents/task-row";
@@ -83,14 +82,12 @@ function Tools({ def }: { def: AgentDefinition }) {
       <ul className="space-y-2">
         {def.allowedTools.map((t) => {
           const tool = TOOLS[t];
-          const ready = tool.stage <= CURRENT_STAGE;
           return (
             <li key={t} className="flex items-center justify-between gap-3 text-[12.5px]">
               <span className="min-w-0">
                 <span className="block truncate">{tool.label}</span>
                 <span className="font-mono text-[11px] text-muted-foreground">{t}</span>
               </span>
-              {ready ? <Badge variant="brand">Готов</Badge> : <Badge variant="outline">Этап {tool.stage}</Badge>}
             </li>
           );
         })}

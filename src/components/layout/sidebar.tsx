@@ -5,97 +5,96 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { CURRENT_STAGE, NAV_ITEMS, isActivePath } from "@/lib/navigation";
+import { APP_VERSION, NAV_GROUP_LABEL, NAV_ITEMS, isActivePath, type NavGroup } from "@/lib/navigation";
 import { LogoMark } from "@/components/layout/logo";
 import { StatusDot, healthTone } from "@/components/common/status-dot";
 import { useSystemStatus } from "@/components/layout/system-status-provider";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-const OVERALL_LABEL = { operational: "Всё работает", degraded: "Частично доступно", down: "Нет базы данных" } as const;
+const OVERALL_LABEL = { operational: "Все системы работают", degraded: "Требует внимания", down: "База данных недоступна" } as const;
+const COMPONENT_LABEL = { ollama: "Ollama", database: "SQLite", worker: "Worker", browser: "Playwright" } as const;
+const GROUPS: NavGroup[] = ["workspace", "commerce", "operations"];
 
 function Brand({ compact }: { compact: boolean }) {
-  const { status, error } = useSystemStatus();
-  const tone = error ? "error" : healthTone(status?.overall);
   return (
-    <div className={cn("flex items-center gap-2.5 px-2", compact && "justify-center px-0")}>
-      <div className="relative">
-        <LogoMark className="size-8" />
-        <StatusDot tone={tone} className="absolute -right-0.5 -bottom-0.5 size-2.5 ring-2 ring-sidebar" />
-      </div>
+    <Link href="/" className={cn("flex items-center gap-2.5 rounded-lg px-1.5 py-1", compact && "justify-center px-0")}>
+      <LogoMark className="size-8 shrink-0" />
       {!compact && (
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-[13px] font-semibold tracking-tight">Shopify AI</div>
-          <div className="truncate text-[11px] text-muted-foreground">Command Center</div>
+          <div className="truncate text-[14px] font-semibold tracking-tight">Shopify AI</div>
+          <div className="truncate text-[12px] text-muted-foreground">Command Center</div>
         </div>
       )}
-    </div>
+    </Link>
   );
 }
 
 function NavList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const { status } = useSystemStatus();
-  const pending = status?.pendingApprovals ?? 0;
+  const counters: Record<string, { value: number; tone: "approval" | "working" } | undefined> = {
+    "/approvals": status?.pendingApprovals ? { value: status.pendingApprovals, tone: "approval" } : undefined,
+    "/tasks": status?.runningTasks ? { value: status.runningTasks, tone: "working" } : undefined,
+  };
 
   return (
-    <nav aria-label="Основная навигация" className="flex flex-col gap-0.5">
-      {NAV_ITEMS.map((item) => {
-        const active = isActivePath(pathname, item.href);
-        const planned = item.stage > CURRENT_STAGE;
-        const Icon = item.icon;
-        const showPending = item.href === "/approvals" && pending > 0;
-        const link = (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "group relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
-              compact && "justify-center px-0",
-              active
-                ? "bg-sidebar-accent font-medium text-foreground shadow-soft"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-            )}
-          >
-            <Icon className={cn("size-4 shrink-0", active ? "text-foreground" : "text-muted-foreground/80")} strokeWidth={1.75} />
-            {!compact && <span className="truncate">{item.label}</span>}
-            {!compact && showPending && (
-              <span className="ml-auto rounded-full bg-status-approval px-1.5 text-[10px] font-semibold leading-4 text-white tabular-nums">
-                {pending}
-              </span>
-            )}
-            {!compact && !showPending && planned && (
-              <span className="ml-auto font-mono text-[10px] text-muted-foreground/60" title={`Реализуется на этапе ${item.stage}`}>
-                S{item.stage}
-              </span>
-            )}
-            {compact && showPending && (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-status-approval" />
-            )}
-          </Link>
-        );
-        if (!compact) return link;
-        return (
-          <Tooltip key={item.href}>
-            <TooltipTrigger asChild>{link}</TooltipTrigger>
-            <TooltipContent side="right">
-              {item.label}
-              {planned ? ` · этап ${item.stage}` : ""}
-            </TooltipContent>
-          </Tooltip>
-        );
-      })}
+    <nav aria-label="Основная навигация" className="flex flex-col gap-4">
+      {GROUPS.map((group) => (
+        <div key={group}>
+          {!compact && <div className="mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground/70 uppercase">{NAV_GROUP_LABEL[group]}</div>}
+          <div className="flex flex-col gap-0.5">
+            {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
+              const active = isActivePath(pathname, item.href);
+              const Icon = item.icon;
+              const counter = counters[item.href];
+              const link = (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors",
+                    compact && "justify-center px-0",
+                    active ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+                  )}
+                >
+                  {active && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-brand" aria-hidden />}
+                  <Icon className={cn("size-[17px] shrink-0", active ? "text-brand" : "text-muted-foreground/80")} strokeWidth={1.75} />
+                  {!compact && <span className="truncate">{item.label}</span>}
+                  {!compact && counter && (
+                    <span
+                      className={cn(
+                        "ml-auto rounded-full px-1.5 text-[11px] leading-5 font-semibold tabular-nums",
+                        counter.tone === "approval" ? "bg-status-approval/15 text-status-approval" : "bg-status-working/15 text-status-working",
+                      )}
+                    >
+                      {counter.value}
+                    </span>
+                  )}
+                  {compact && counter && <span className={cn("absolute top-1.5 right-1.5 size-1.5 rounded-full", counter.tone === "approval" ? "bg-status-approval" : "bg-status-working")} />}
+                </Link>
+              );
+              if (!compact) return link;
+              return (
+                <Tooltip key={item.href}>
+                  <TooltipTrigger asChild>{link}</TooltipTrigger>
+                  <TooltipContent side="right">{item.label}</TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }
 
 function SystemFooter({ compact }: { compact: boolean }) {
   const { status, error } = useSystemStatus();
-  const rows = (["ollama", "database", "worker"] as const).map((id) => status?.components.find((c) => c.id === id));
-  const labels = { ollama: "Ollama", database: "SQLite", worker: "Worker" } as const;
   const overallTone = error ? "error" : healthTone(status?.overall);
+  const overallLabel = error ? "Сервер недоступен" : status ? OVERALL_LABEL[status.overall] : "Проверка системы…";
 
   if (compact) {
     return (
@@ -106,36 +105,30 @@ function SystemFooter({ compact }: { compact: boolean }) {
             <span className="sr-only">Статус системы</span>
           </Link>
         </TooltipTrigger>
-        <TooltipContent side="right">
-          {error ?? (status ? OVERALL_LABEL[status.overall] : "Проверка…")}
-        </TooltipContent>
+        <TooltipContent side="right">{overallLabel}</TooltipContent>
       </Tooltip>
     );
   }
 
   return (
-    <Link
-      href="/settings#system"
-      className="block rounded-xl border border-sidebar-border bg-sidebar-accent/70 p-2.5 transition-colors hover:bg-sidebar-accent"
-    >
+    <Link href="/settings#system" className="block rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-3 transition-colors hover:bg-sidebar-accent" data-testid="sidebar-system">
+      <div className="mb-2 flex items-center gap-2 text-[12px] font-medium">
+        <StatusDot tone={overallTone} pulse={overallTone === "error"} />
+        {overallLabel}
+      </div>
       <div className="space-y-1.5">
-        {(["ollama", "database", "worker"] as const).map((id, i) => {
-          const c = rows[i];
+        {(["ollama", "database", "worker", "browser"] as const).map((id) => {
+          const c = status?.components.find((x) => x.id === id);
           return (
-            <div key={id} className="flex items-center gap-2 text-[12px]">
-              <StatusDot tone={c ? healthTone(c.state) : "neutral"} />
-              <span className="w-12 shrink-0 text-muted-foreground">{labels[id]}</span>
-              <span className="truncate text-foreground/80">{c?.summary ?? (error ? "Нет данных" : "Проверка…")}</span>
+            <div key={id} className="flex items-center gap-2 text-[12px]" title={c?.hint}>
+              <StatusDot tone={c ? healthTone(c.state) : "neutral"} className="size-1.5" />
+              <span className="w-[68px] shrink-0 text-muted-foreground">{COMPONENT_LABEL[id]}</span>
+              <span className="truncate text-foreground/80">{c?.summary ?? (error ? "Нет данных" : "…")}</span>
             </div>
           );
         })}
       </div>
-      <div className="mt-2.5 flex items-center gap-2 border-t border-sidebar-border pt-2 text-[12px]">
-        <StatusDot tone={overallTone} pulse={overallTone === "error"} />
-        <span className="font-medium">
-          {error ? "Сервер недоступен" : status ? OVERALL_LABEL[status.overall] : "Проверка системы…"}
-        </span>
-      </div>
+      <div className="mt-2.5 border-t border-sidebar-border pt-2 font-mono text-[11px] text-muted-foreground/70">v{APP_VERSION} · локально</div>
     </Link>
   );
 }
@@ -152,11 +145,11 @@ function SidebarBody({ compact, onNavigate }: { compact: boolean; onNavigate?: (
   );
 }
 
-/** Persistent sidebar: full on lg+, icon rail on md, sheet drawer on mobile. */
+/** Fixed sidebar: full on lg+, icon rail on md, drawer on mobile. */
 export function Sidebar() {
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-[252px] shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
         <SidebarBody compact={false} />
       </aside>
       <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 border-r border-sidebar-border bg-sidebar md:block lg:hidden">
@@ -174,7 +167,7 @@ export function MobileTopBar() {
         <SheetTrigger className="-ml-1 rounded-md p-1.5 hover:bg-accent" aria-label="Открыть меню">
           <Menu className="size-5" />
         </SheetTrigger>
-        <SheetContent side="left">
+        <SheetContent side="left" className="bg-sidebar">
           <SheetTitle>Навигация</SheetTitle>
           <SidebarBody compact={false} onNavigate={() => setOpen(false)} />
         </SheetContent>

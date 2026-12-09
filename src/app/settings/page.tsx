@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SystemPanel } from "@/components/settings/system-panel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { APP_VERSION, CURRENT_STAGE } from "@/lib/navigation";
+import { APP_VERSION } from "@/lib/navigation";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -55,7 +55,7 @@ export default function SettingsPage() {
                 <dt className="text-muted-foreground">Версия</dt>
                 <dd className="font-mono">{APP_VERSION}</dd>
                 <dt className="text-muted-foreground">Этап</dt>
-                <dd>{CURRENT_STAGE} · Foundation</dd>
+                <dd>2 · Agent engine</dd>
                 <dt className="text-muted-foreground">Режим</dt>
                 <dd>Локальный, без облачных сервисов</dd>
               </dl>

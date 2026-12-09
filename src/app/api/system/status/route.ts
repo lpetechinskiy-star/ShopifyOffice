@@ -9,10 +9,13 @@ export async function GET() {
   try {
     const health = await getSystemHealth();
     const dbOk = health.components.find((c) => c.id === "database")?.state === "ok";
-    const pendingApprovals = dbOk
-      ? await db.approval.count({ where: { status: "pending" } }).catch(() => null)
-      : null;
-    return Response.json({ ...health, pendingApprovals }, { headers: { "Cache-Control": "no-store" } });
+    const [pendingApprovals, runningTasks] = dbOk
+      ? await Promise.all([
+          db.approval.count({ where: { status: "pending" } }).catch(() => null),
+          db.task.count({ where: { status: "running" } }).catch(() => null),
+        ])
+      : [null, null];
+    return Response.json({ ...health, pendingApprovals, runningTasks }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return jsonError(err);
   }
