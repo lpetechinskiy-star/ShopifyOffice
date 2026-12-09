@@ -1,0 +1,17 @@
+{
+  // GitHub Codespaces: the site installs, builds and starts by itself and is
+  // reachable only by the codespace owner (forwarded ports are private).
+  "name": "Shopify AI Command Center",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Shopify AI Command Center", "onAutoForward": "openBrowser" }
+  },
+  // Runs every time the codespace is opened: install and build if needed,
+  // serve, and pick up new commits on this branch automatically.
+  "postAttachCommand": "bash .devcontainer/serve.sh",
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}
