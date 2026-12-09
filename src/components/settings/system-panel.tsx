@@ -40,10 +40,10 @@ export function SystemPanel() {
       {error && <ErrorPanel title="Сервер не отвечает" message={error} onRetry={() => void reload()} />}
       {loading && !status && <Skeleton className="h-48 rounded-xl" />}
       {status && (
-        <ul className="divide-y rounded-xl border bg-card" data-testid="system-components">
+        <ul className="@container divide-y rounded-xl border bg-card" data-testid="system-components">
           {status.components.map((c) => (
-            <li key={c.id} className="flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
-              <div className="flex w-40 shrink-0 items-center gap-2">
+            <li key={c.id} className="flex flex-col gap-1.5 px-4 py-3 @lg:flex-row @lg:items-start @lg:gap-4">
+              <div className="flex shrink-0 items-center gap-2 @lg:w-40">
                 <StatusDot tone={healthTone(c.state)} />
                 <span className="text-[13px] font-medium">{c.label}</span>
               </div>

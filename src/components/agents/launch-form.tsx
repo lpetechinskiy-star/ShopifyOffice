@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 export function LaunchForm({
   agentId,
   productIds = [],
+  productOptions,
   textLabel,
   textPlaceholder,
   showText = true,
@@ -28,6 +29,8 @@ export function LaunchForm({
 }: {
   agentId: AgentId;
   productIds?: string[];
+  /** Lets the user pick one product from the database instead of typing a name */
+  productOptions?: { id: string; name: string }[];
   textLabel?: string;
   textPlaceholder?: string;
   showText?: boolean;
@@ -41,7 +44,21 @@ export function LaunchForm({
   return (
     <form action={action} className={cn("space-y-2", className)} data-testid={`launch-${agentId}`}>
       <input type="hidden" name="agentId" value={agentId} />
-      <input type="hidden" name="productIds" value={productIds.join(",")} />
+      {productOptions ? (
+        <label className="block">
+          <span className="mb-1 block text-[12px] text-muted-foreground">Товар из базы</span>
+          <select name="productIds" defaultValue="" className="h-9 w-full rounded-lg border bg-background px-2 text-[13px]">
+            <option value="">— указать название ниже —</option>
+            {productOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <input type="hidden" name="productIds" value={productIds.join(",")} />
+      )}
       {showText && (
         <label className="block">
           {textLabel && <span className="mb-1 block text-[12px] text-muted-foreground">{textLabel}</span>}

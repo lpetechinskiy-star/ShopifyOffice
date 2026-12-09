@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DownloadLink } from "@/components/common/download-link";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Download, Search } from "lucide-react";
@@ -124,14 +125,14 @@ export default function TasksPage({ searchParams }: PageProps<"/tasks">) {
         actions={
           <>
             <Button asChild variant="outline" size="sm">
-              <a href="/api/export/tasks?format=csv">
+              <DownloadLink href="/api/export/tasks?format=csv">
                 <Download /> CSV
-              </a>
+              </DownloadLink>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <a href="/api/export/tasks?format=json">
+              <DownloadLink href="/api/export/tasks?format=json">
                 <Download /> JSON
-              </a>
+              </DownloadLink>
             </Button>
           </>
         }

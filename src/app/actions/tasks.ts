@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { isAgentId } from "@/lib/agents/registry";
 import { PRODUCT_STATUSES } from "@/lib/domain/product";
 import { launchAgentTask } from "@/server/agents/launch";
-import { ApprovalError, decideApproval } from "@/server/approvals/service";
+import { ApprovalError, decideApproval, requestApproval } from "@/server/approvals/service";
 import { DuplicateTaskError, cancelTask, retryTask } from "@/server/queue/queue";
 
 export interface ActionResult {
@@ -90,5 +90,43 @@ export async function setProductStatusAction(id: string, status: string): Promis
     return { ok: true, message: "Статус обновлён" };
   } catch (err) {
     return fail(err, "Не удалось обновить статус");
+  }
+}
+
+/**
+ * Sends a prepared product-page draft to the Approval Center as a
+ * "shopify_change". Shopify is not connected, so approving it only records
+ * the decision; the user applies the text in the Shopify admin by hand.
+ */
+export async function proposeStoreChangeAction(reportId: string): Promise<ActionResult> {
+  try {
+    const report = await db.report.findUnique({ where: { id: reportId } });
+    if (!report || report.kind !== "store") return { ok: false, message: "Материалы магазина не найдены" };
+    if (!report.taskId) return { ok: false, message: "У отчёта нет исходной задачи" };
+    const existing = await db.approval.findFirst({ where: { status: "pending", actionType: "shopify_change", title: { endsWith: report.title } } });
+    if (existing) return { ok: false, message: "Этот черновик уже ждёт решения в Approval Center", id: existing.taskId ?? undefined };
+    const data = z
+      .object({
+        productTitle: z.string(),
+        shortDescription: z.string(),
+        bullets: z.array(z.string()),
+        faq: z.array(z.object({ q: z.string(), a: z.string() })),
+      })
+      .parse(JSON.parse(report.data));
+    const task = await db.task.findUnique({ where: { id: report.taskId }, select: { parentId: true } });
+    const { approval } = await requestApproval({
+      agentId: "store-manager",
+      sourceTaskId: report.taskId,
+      parentId: task?.parentId ?? null,
+      actionType: "shopify_change",
+      title: `Изменение магазина: ${report.title}`,
+      reason: "Вы попросили отправить подготовленный текст карточки товара на подтверждение перед публикацией.",
+      payload: { productId: report.productId, title: data.productTitle, description: data.shortDescription, bullets: data.bullets, faq: data.faq },
+      consequences: "Shopify не подключён: одобрение только фиксирует решение. Текст нужно вручную вставить в админке Shopify — приложение ничего не публикует.",
+    });
+    refresh();
+    return { ok: true, message: "Отправлено в Approval Center", id: approval.id };
+  } catch (err) {
+    return fail(err, "Не удалось создать запрос на подтверждение");
   }
 }

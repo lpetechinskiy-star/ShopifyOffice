@@ -1,85 +1,108 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/layout/page-header";
-import { SystemPanel } from "@/components/settings/system-panel";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { DownloadLink } from "@/components/common/download-link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { Download } from "lucide-react";
+import { getAllSettings } from "@/server/settings";
+import { listModels } from "@/server/ai/ollama";
+import { integrationStatuses } from "@/server/approvals/executors";
 import { APP_VERSION } from "@/lib/navigation";
+import { PageHeader } from "@/components/layout/page-header";
+import { Section } from "@/components/common/section";
+import { SystemPanel } from "@/components/settings/system-panel";
+import { SettingsForm } from "@/components/settings/settings-form";
+import { OllamaTest } from "@/components/settings/ollama-test";
+import { aiFields, browserFields, financeFields, searchFields, workerFields } from "@/components/settings/field-sets";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Settings" };
 
-const PLANNED = [
-  {
-    title: "AI Settings",
-    stage: 3,
-    items: ["Выбор установленной модели Ollama", "Проверка доступности модели", "Температура и лимит контекста"],
-  },
-  {
-    title: "Browser Settings",
-    stage: 4,
-    items: ["Headless Mode", "Максимум параллельных задач (по умолчанию 2)", "Тайм-ауты и лимиты ресурсов", "Очистка временных сессий"],
-  },
-  {
-    title: "Data Settings",
-    stage: 6,
-    items: ["Экспорт данных", "Резервное копирование SQLite", "Восстановление из копии", "Очистка временных файлов"],
-  },
+const EXPORTS = [
+  { type: "tasks", label: "Задачи" },
+  { type: "products", label: "Товары" },
+  { type: "suppliers", label: "Поставщики" },
+  { type: "reports", label: "Отчёты" },
+  { type: "sources", label: "Источники" },
+  { type: "approvals", label: "Подтверждения" },
 ];
+
+async function SettingsContent() {
+  await connection();
+  const [settings, installed] = await Promise.all([getAllSettings(), listModels().catch(() => null)]);
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="space-y-4">
+        <Section title="AI · Ollama" description="Локальная модель для всех агентов. Ничего не скачивается автоматически.">
+          <SettingsForm group="ai" fields={aiFields(settings.ai, installed)} />
+          <div className="mt-4 border-t pt-3">
+            <OllamaTest />
+          </div>
+        </Section>
+        <Section title="Worker и очередь" description="Фоновый процесс, который выполняет задачи агентов.">
+          <SettingsForm group="worker" fields={workerFields(settings.worker)} columns={1} />
+        </Section>
+        <Section title="Браузер" description="Playwright открывает только публичные страницы. CAPTCHA, авторизация, paywall и запреты robots.txt не обходятся — такие источники помечаются как недоступные.">
+          <SettingsForm group="browser" fields={browserFields(settings.browser)} />
+        </Section>
+        <Section title="Поиск" description="Без поискового сервиса агенты работают по вашим ссылкам и CSV. Платные поисковые API не используются.">
+          <SettingsForm group="search" fields={searchFields(settings.search)} />
+        </Section>
+        <Section title="Финансовые допущения" description="Используются Profit Analyst и калькулятором. Пустое поле = «неизвестно», а не ноль.">
+          <SettingsForm group="finance" fields={financeFields(settings.finance)} columns={3} />
+        </Section>
+      </div>
+      <div className="space-y-4">
+        <Section title="Система" description="SQLite, Ollama, worker и Playwright">
+          <SystemPanel />
+        </Section>
+        <Section title="Внешние интеграции" description="Ничего не подключено и не имитируется">
+          <ul className="space-y-2.5" data-testid="integrations">
+            {integrationStatuses().map((i) => (
+              <li key={i.id} className="text-[12.5px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{i.label}</span>
+                  <Badge variant={i.configured ? "brand" : "outline"}>{i.configured ? "Подключено" : "Не подключено"}</Badge>
+                </div>
+                <p className="mt-0.5 text-muted-foreground">{i.note}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+        <Section title="Экспорт данных" description="Выгрузка напрямую из SQLite">
+          <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1.5 text-[12.5px]">
+            {EXPORTS.map((e) => (
+              <div key={e.type} className="contents">
+                <span>{e.label}</span>
+                <DownloadLink className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground" href={`/api/export/${e.type}?format=csv`}><Download className="size-3" />CSV</DownloadLink>
+                <DownloadLink className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground" href={`/api/export/${e.type}?format=json`}><Download className="size-3" />JSON</DownloadLink>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[11.5px] text-muted-foreground">Резервная копия базы — это файл data/command-center.db: скопируйте его, когда приложение остановлено.</p>
+        </Section>
+        <Section title="О приложении">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
+            <dt className="text-muted-foreground">Версия</dt>
+            <dd className="font-mono">{APP_VERSION}</dd>
+            <dt className="text-muted-foreground">Режим</dt>
+            <dd>Локальный, без платных API и облачных сервисов</dd>
+            <dt className="text-muted-foreground">Секреты</dt>
+            <dd>Хранятся только в .env на сервере, в браузер не передаются</dd>
+          </dl>
+        </Section>
+      </div>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader
-        eyebrow="Settings"
-        title="Настройки"
-        description="Состояние локальных компонентов системы и параметры работы. Разделы следующих этапов помечены честно."
-      />
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card>
-          <CardHeader>
-            <div>
-              <CardTitle>System</CardTitle>
-              <CardDescription className="mt-0.5">SQLite, Ollama, фоновый worker и браузерная автоматизация.</CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <SystemPanel />
-          </CardContent>
-        </Card>
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>О приложении</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
-                <dt className="text-muted-foreground">Версия</dt>
-                <dd className="font-mono">{APP_VERSION}</dd>
-                <dt className="text-muted-foreground">Этап</dt>
-                <dd>2 · Agent engine</dd>
-                <dt className="text-muted-foreground">Режим</dt>
-                <dd>Локальный, без облачных сервисов</dd>
-              </dl>
-            </CardContent>
-          </Card>
-          {PLANNED.map((p) => (
-            <Card key={p.title}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  {p.title}
-                  <Badge variant="outline">Этап {p.stage}</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-1 text-[12.5px] text-muted-foreground">
-                  {p.items.map((i) => (
-                    <li key={i}>{i}</li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
+      <PageHeader eyebrow="Settings" title="Настройки" description="Параметры модели, очереди, браузера и расчётов. Всё хранится в локальной SQLite." />
+      <Suspense fallback={<Skeleton className="h-[600px] rounded-xl" />}>
+        <SettingsContent />
+      </Suspense>
     </>
   );
 }

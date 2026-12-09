@@ -10,7 +10,11 @@ import { AgentAvatar } from "@/components/office/person";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { TaskList } from "@/components/agents/task-row";
-import { AgentActions } from "@/components/agents/agent-actions";
+import { LaunchForm } from "@/components/agents/launch-form";
+import { ActionButton } from "@/components/common/action-button";
+import { cancelTaskAction } from "@/app/actions/tasks";
+import { buildSystemPrompt } from "@/lib/agents/prompts";
+import { getProductOptions } from "@/lib/data/modules";
 import { AgentSettingsForm } from "@/components/agents/agent-settings-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -97,14 +101,23 @@ function Tools({ def }: { def: AgentDefinition }) {
 }
 
 async function AgentLiveData({ def }: { def: AgentDefinition }) {
-  const d = await getAgentDetail(def.id);
+  const [d, products] = await Promise.all([getAgentDetail(def.id), getProductOptions()]);
   const active = d.overview.activeTask;
+  const systemPrompt = buildSystemPrompt(def.id, d.settings.notes);
+  const isHunter = def.id === "product-hunter";
 
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <ActivityBadge activity={d.overview.activity} />
-        <AgentActions hasActiveTask={Boolean(active)} />
+        {active && (
+          <span className="flex items-center gap-2">
+            <Link href={`/tasks/${active.id}`} className="text-[12.5px] underline underline-offset-2">Открыть задачу</Link>
+            <ActionButton action={cancelTaskAction.bind(null, active.id)} confirm="Остановить текущую задачу агента?" testId="stop-task">
+              Остановить
+            </ActionButton>
+          </span>
+        )}
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
@@ -202,6 +215,11 @@ async function AgentLiveData({ def }: { def: AgentDefinition }) {
               <EmptyState compact title="Ошибок нет" />
             )}
           </Section>
+          <Section title="Системный промпт" description="Именно этот текст получает модель. Ваши инструкции из настроек добавляются в конец.">
+            <pre className="max-h-80 overflow-auto rounded-lg bg-background/60 p-3 text-[12px] leading-relaxed whitespace-pre-wrap" data-testid="system-prompt">
+              {systemPrompt}
+            </pre>
+          </Section>
           <div className="grid gap-4 xl:grid-cols-2">
             <Capabilities def={def} />
             <Tools def={def} />
@@ -217,6 +235,25 @@ async function AgentLiveData({ def }: { def: AgentDefinition }) {
               <Stat label="Среднее время" value={formatDuration(d.stats.avgDurationMs)} />
             </div>
             {d.stats.total === 0 && <p className="mt-3 text-[12px] text-muted-foreground">Пока недостаточно данных.</p>}
+          </Section>
+          <Section title="Тестовая задача" description={d.settings.enabled ? "Задача попадёт в общую очередь и выполнится worker-ом." : "Агент выключен — включите его в настройках ниже."}>
+            {isHunter || products.length ? (
+              <LaunchForm
+                agentId={def.id}
+                productOptions={isHunter ? undefined : products}
+                showText={isHunter || def.id === "market-analyst" || def.id === "supplier-manager"}
+                showUrls={isHunter || def.id === "market-analyst" || def.id === "supplier-manager"}
+                showStoreUrl={def.id === "store-manager"}
+                textLabel={isHunter ? "Ниша или запрос" : "или название товара"}
+                textPlaceholder={isHunter ? "Например: pet grooming tools" : "Например: posture corrector"}
+                submitLabel="Запустить"
+                compact
+              />
+            ) : (
+              <p className="text-[12.5px] text-muted-foreground">
+                Этому агенту нужен товар из базы. Сначала найдите товары в <Link href="/products" className="underline underline-offset-2">Product Research</Link>.
+              </p>
+            )}
           </Section>
           <Section title="Настройки агента" description={`Обновлено ${formatRelative(d.settings.updatedAt)}`}>
             <AgentSettingsForm agentId={def.id} defaults={d.settings} />

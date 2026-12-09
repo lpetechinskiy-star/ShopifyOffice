@@ -4,7 +4,7 @@ import { getDatabaseFilePath, getEnv } from "@/lib/env";
 import { deriveOverall, type ComponentHealth, type SystemHealth } from "@/lib/domain/health";
 import { z } from "zod";
 
-/** The worker writes a heartbeat every few seconds (Stage 2). */
+/** The worker writes a heartbeat every few seconds. */
 export const WORKER_HEARTBEAT_STALE_MS = 15_000;
 const OLLAMA_TIMEOUT_MS = 1_500;
 const OLLAMA_CACHE_MS = 3_000;
@@ -133,13 +133,14 @@ export async function checkWorker(): Promise<ComponentHealth> {
         },
       };
     }
+    const graceful = beat.lastBeatAt.getTime() === 0;
     return {
       id: "worker",
       label: "Worker",
       state: "offline",
-      summary: "Остановлен",
-      hint: "Запустите worker: npm run worker",
-      details: { lastBeatAt: beat.lastBeatAt.toISOString() },
+      summary: graceful ? "Остановлен" : "Нет ответа",
+      hint: graceful ? "npm run dev запускает веб-интерфейс вместе с worker; отдельно: npm run worker" : "Worker перестал отвечать. Перезапустите его: npm run worker — прерванные задачи вернутся в очередь.",
+      details: graceful ? undefined : { lastBeatAt: beat.lastBeatAt.toISOString() },
     };
   } catch {
     return {

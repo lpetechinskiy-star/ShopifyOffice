@@ -66,7 +66,7 @@ export interface AgentDefinition {
   tagline: string;
   description: string;
   capabilities: string[];
-  /** What a finished report must contain (enforced by JSON schemas in Stage 3) */
+  /** What a finished report must contain (enforced by the JSON schemas in src/server/agents) */
   outputs: string[];
   /** Hard rules the agent must follow */
   guardrails: string[];

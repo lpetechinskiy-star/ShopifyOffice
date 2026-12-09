@@ -58,7 +58,7 @@ export function AgentSettingsForm({
         </div>
       </div>
       <p className="-mt-2 text-[11.5px] text-muted-foreground">
-        Пусто = глобальная температура модели (0–2). Повторы: 0–5. Применяются с Этапа 2–3.
+        Пусто = глобальная температура модели (0–2). Повторы: 0–5. Применяются к следующим задачам агента.
       </p>
 
       <div className="space-y-1.5">
