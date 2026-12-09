@@ -4,14 +4,13 @@ import { TASK_STATUS_LABEL, type TaskStatus } from "@/lib/domain/task";
 import { StatusDot, activityTone, type DotTone } from "@/components/common/status-dot";
 
 const TASK_TONE: Record<TaskStatus, DotTone> = {
-  idle: "neutral",
+  pending: "neutral",
   queued: "info",
-  working: "ok",
+  running: "ok",
   completed: "ok",
   waiting_approval: "warning",
   failed: "error",
   cancelled: "neutral",
-  interrupted: "warning",
 };
 
 const PILL: Record<DotTone, string> = {
@@ -49,5 +48,5 @@ export function ActivityBadge({ activity, className }: { activity: AgentActivity
 }
 
 export function TaskStatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
-  return <Pill tone={TASK_TONE[status]} label={TASK_STATUS_LABEL[status]} pulse={status === "working"} className={className} />;
+  return <Pill tone={TASK_TONE[status]} label={TASK_STATUS_LABEL[status]} pulse={status === "running"} className={className} />;
 }

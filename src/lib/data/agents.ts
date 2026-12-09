@@ -5,26 +5,10 @@ import { AGENTS, AGENT_IDS, type AgentId } from "@/lib/agents/registry";
 import { deriveAgentActivity } from "@/lib/domain/agent-status";
 import { FINISHED_TASK_STATUSES } from "@/lib/domain/task";
 import { toTaskSummary } from "@/lib/data/mappers";
+import { ensureAgentsSeeded } from "@/lib/agents/seed";
 import type { AgentDetail, AgentOverview, AgentStats } from "@/lib/data/types";
 
-const globalForSeed = globalThis as unknown as { __agentsSeeded?: Promise<void> };
-
-/** Creates the six agent rows on first use. Idempotent and race-safe. */
-export function ensureAgentsSeeded(): Promise<void> {
-  globalForSeed.__agentsSeeded ??= (async () => {
-    await ensureDbReady();
-    const existing = await db.agent.findMany({ select: { id: true } });
-    const have = new Set(existing.map((a) => a.id));
-    const missing = AGENT_IDS.filter((id) => !have.has(id));
-    for (const id of missing) {
-      await db.agent.upsert({ where: { id }, create: { id }, update: {} });
-    }
-  })().catch((err: unknown) => {
-    globalForSeed.__agentsSeeded = undefined;
-    throw err;
-  });
-  return globalForSeed.__agentsSeeded;
-}
+export { ensureAgentsSeeded };
 
 /** Live status of all six agents, derived from real tasks and approvals. */
 export async function getAgentsOverview(): Promise<AgentOverview[]> {
@@ -35,7 +19,7 @@ export async function getAgentsOverview(): Promise<AgentOverview[]> {
     db.agent.findMany(),
     db.task.groupBy({
       by: ["agentId", "status"],
-      where: { agentId: { not: null }, status: { in: ["queued", "working", "waiting_approval"] } },
+      where: { agentId: { not: null }, status: { in: ["pending", "queued", "running", "waiting_approval"] } },
       _count: { _all: true },
     }),
     db.approval.groupBy({
@@ -43,7 +27,7 @@ export async function getAgentsOverview(): Promise<AgentOverview[]> {
       where: { status: "pending", agentId: { not: null } },
       _count: { _all: true },
     }),
-    db.task.findMany({ where: { status: "working", agentId: { not: null } }, orderBy: { startedAt: "desc" } }),
+    db.task.findMany({ where: { status: "running", agentId: { not: null } }, orderBy: { startedAt: "desc" } }),
   ]);
 
   const lastFinished = await Promise.all(
@@ -66,7 +50,7 @@ export async function getAgentsOverview(): Promise<AgentOverview[]> {
     const active = workingTasks.find((t) => t.agentId === def.id) ?? null;
     const input = {
       enabled,
-      workingTasks: count(def.id, "working"),
+      workingTasks: count(def.id, "running"),
       queuedTasks: count(def.id, "queued"),
       waitingApprovalTasks: count(def.id, "waiting_approval"),
       pendingApprovals,

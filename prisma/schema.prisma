@@ -14,7 +14,7 @@ datasource db {
 }
 
 /// One of the six specialised AI employees. Definitions (role, prompt,
-/// tools) live in code (src/lib/agents/registry.ts); this table stores the
+/// tools) live in code (src/server/agents); this table stores the
 /// user-editable per-agent settings. The agent's live status is NEVER stored
 /// here: it is derived from its tasks so the office cannot show stale work.
 model Agent {
@@ -24,7 +24,7 @@ model Agent {
   temperature Float?
   /// How many times a temporarily failed task may be retried (0–5)
   maxRetries  Int      @default(2)
-  /// Extra instructions appended to the agent's system prompt (Stage 3)
+  /// Extra instructions appended to the agent's system prompt
   notes       String   @default("")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -33,46 +33,71 @@ model Agent {
   approvals Approval[]
 }
 
-/// A unit of work for one agent (or an orchestrator workflow when agentId is null).
+/// A unit of work. Workflows are tasks with kind "orchestrator.workflow"
+/// and no agent; their sub-tasks point to them via parentId.
 model Task {
-  id          String    @id @default(cuid())
-  title       String
-  description String    @default("")
-  agentId     String?
-  agent       Agent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
-  /// Orchestrator workflow this task belongs to
-  parentId    String?
-  parent      Task?     @relation("TaskTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children    Task[]    @relation("TaskTree")
-  /// idle | queued | working | completed | waiting_approval | failed | cancelled | interrupted
-  status      String    @default("queued")
+  id              String    @id @default(cuid())
+  title           String
+  description     String    @default("")
+  /// e.g. "product-hunter.research", "orchestrator.workflow", "orchestrator.report"
+  kind            String    @default("custom")
+  agentId         String?
+  agent           Agent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  parentId        String?
+  parent          Task?     @relation("TaskTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children        Task[]    @relation("TaskTree")
+  /// pending | queued | running | completed | failed | cancelled | waiting_approval
+  status          String    @default("queued")
   /// 0 = low, 1 = normal, 2 = high, 3 = urgent
-  priority    Int       @default(1)
+  priority        Int       @default(1)
   /// 0–100
-  progress    Int       @default(0)
-  /// Short human-readable description of the current step
-  currentStep String?
-  /// JSON (validated per agent)
-  input       String    @default("{}")
-  /// JSON (validated per agent)
-  result      String?
-  error       String?
-  attempts    Int       @default(0)
-  maxAttempts Int       @default(3)
+  progress        Int       @default(0)
+  currentStep     String?
+  /// JSON (validated per task kind)
+  input           String    @default("{}")
+  /// JSON (validated per task kind)
+  result          String?
+  error           String?
+  attempts        Int       @default(0)
+  maxAttempts     Int       @default(3)
   /// Prevents duplicate tasks for the same request
-  dedupeKey   String?   @unique
-  createdAt   DateTime  @default(now())
-  startedAt   DateTime?
-  completedAt DateTime?
-  updatedAt   DateTime  @updatedAt
+  dedupeKey       String?   @unique
+  /// Worker lease: which worker runs it and when it last reported
+  lockedBy        String?
+  heartbeatAt     DateTime?
+  /// Earliest time a retried task may run again
+  nextRunAt       DateTime?
+  cancelRequested Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
+  updatedAt       DateTime  @updatedAt
 
-  logs      TaskLog[]
-  sources   Source[]
-  approvals Approval[]
+  logs       TaskLog[]
+  sources    Source[]
+  facts      Fact[]
+  approvals  Approval[]
+  dependsOn  TaskDependency[] @relation("Dependent")
+  dependents TaskDependency[] @relation("Prerequisite")
+  products   Product[]
+  suppliers  Supplier[]
+  adConcepts AdConcept[]
+  reports    Report[]
 
   @@index([status, priority, createdAt])
   @@index([agentId, status])
   @@index([parentId])
+}
+
+/// "taskId cannot start before dependsOnId completed"
+model TaskDependency {
+  taskId      String
+  task        Task   @relation("Dependent", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnId String
+  dependsOn   Task   @relation("Prerequisite", fields: [dependsOnId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, dependsOnId])
+  @@index([dependsOnId])
 }
 
 model TaskLog {
@@ -89,48 +114,180 @@ model TaskLog {
   @@index([taskId, createdAt])
 }
 
-/// A product candidate found by Product Hunter (filled from Stage 3/5).
+/// A product candidate found by Product Hunter.
 model Product {
-  id           String   @id @default(cuid())
-  name         String
-  description  String   @default("")
-  category     String?
-  problem      String?
-  audience     String?
-  /// new | researching | promising | needs_verification | rejected | approved_for_research
-  status       String   @default("new")
-  /// verified | unverified | estimated | unknown
-  confidence   String   @default("unknown")
-  imageUrl     String?
-  /// JSON report produced by agents
-  report       String?
-  researchedAt DateTime @default(now())
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String
+  description    String   @default("")
+  category       String?
+  problem        String?
+  audience       String?
+  /// new | researching | promising | rejected | approved_for_research
+  status         String   @default("new")
+  /// Prices are only set when backed by an extracted source (see *SourceId)
+  retailPrice    Float?
+  retailSourceId String?
+  costPrice      Float?
+  costSourceId   String?
+  currency       String   @default("USD")
+  /// low | medium | high | unknown — with basis fact | estimate | hypothesis
+  demand         String   @default("unknown")
+  demandBasis    String   @default("hypothesis")
+  competition    String   @default("unknown")
+  competitionBasis String @default("hypothesis")
+  /// 0–100, computed deterministically from scoreBreakdown + evidence
+  score          Int?
+  /// JSON: criteria → 1..5 and evidence counts
+  scoreBreakdown String?
+  scoreRationale String   @default("")
+  /// JSON string arrays
+  advantages     String   @default("[]")
+  risks          String   @default("[]")
+  competitors    String   @default("[]")
+  imageUrl       String?
+  /// task that created it
+  taskId         String?
+  task           Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  researchedAt   DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  sources Source[]
+  sources    Source[]
+  facts      Fact[]
+  suppliers  Supplier[]
+  adConcepts AdConcept[]
+  reports    Report[]
 
   @@index([status])
+  @@index([score])
 }
 
-/// Where a piece of information came from. Every agent finding must cite one.
+/// Where a piece of information came from.
 model Source {
   id          String   @id @default(cuid())
   url         String
   title       String?
-  /// browser | manual_url | csv_import | ollama | user_input
+  /// browser | manual_url | csv_import | search | user_input | llm
   method      String
+  /// ok | blocked | robots_disallowed | error
+  status      String   @default("ok")
+  httpStatus  Int?
+  /// product_page | supplier_page | competitor_page | search_result | review | csv | other
+  dataType    String   @default("other")
   /// verified | unverified | estimated | unknown
   reliability String   @default("unknown")
-  /// extracted data (JSON or text)
+  /// extracted data (JSON)
   data        String?
+  /// short excerpt used as evidence
+  excerpt     String?
   retrievedAt DateTime @default(now())
   taskId      String?
   task        Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
   productId   String?
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
+  facts Fact[]
+
   @@index([taskId])
+  @@index([productId])
+}
+
+/// A single statement collected by an agent, classified honestly.
+model Fact {
+  id         String   @id @default(cuid())
+  statement  String
+  /// fact | estimate | hypothesis
+  kind       String
+  /// verified | unverified | estimated | unknown
+  confidence String   @default("unknown")
+  /// demand | competition | price | review | trend | supplier | ad | other
+  topic      String   @default("other")
+  sourceId   String?
+  source     Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  taskId     String?
+  task       Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([productId])
+  @@index([taskId])
+}
+
+/// Supplier card prepared by Supplier Manager (desk research only).
+model Supplier {
+  id              String   @id @default(cuid())
+  name            String
+  url             String?
+  productId       String?
+  product         Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  unitPrice       Float?
+  shippingCost    Float?
+  shippingDaysMin Int?
+  shippingDaysMax Int?
+  moq             Int?
+  currency        String   @default("USD")
+  /// JSON string arrays
+  shippingOptions String   @default("[]")
+  verifiedFacts   String   @default("[]")
+  unverifiedFacts String   @default("[]")
+  risks           String   @default("[]")
+  questions       String   @default("[]")
+  reviewsSummary  String?
+  /// low | medium | high | unknown
+  reliability     String   @default("unknown")
+  /// not_verified | contacted | verified_by_user | rejected
+  verification    String   @default("not_verified")
+  /// browser | manual_url | csv_import | llm
+  method          String   @default("browser")
+  sourceId        String?
+  taskId          String?
+  task            Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([productId])
+}
+
+model AdConcept {
+  id         String   @id @default(cuid())
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  title      String
+  platform   String   @default("tiktok")
+  audience   String
+  hook       String
+  problem    String
+  solution   String
+  demo       String
+  cta        String
+  rationale  String
+  /// JSON array of scene strings
+  script     String   @default("[]")
+  adCopy     String   @default("")
+  risks      String   @default("[]")
+  taskId     String?
+  task       Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([productId])
+}
+
+/// Structured reports: market | profit | store | workflow
+model Report {
+  id        String   @id @default(cuid())
+  kind      String
+  title     String
+  summary   String   @default("")
+  /// JSON (validated per kind)
+  data      String
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
   @@index([productId])
 }
 
@@ -152,9 +309,12 @@ model Approval {
   /// sha256 of the canonical payload
   payloadHash  String
   consequences String    @default("")
-  /// pending | approved | rejected | invalidated | executed
+  /// pending | approved | rejected | executed | failed | invalidated
   status       String    @default("pending")
+  /// What happened on execution (or why it could not be executed)
+  outcome      String?
   decidedAt    DateTime?
+  executedAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -166,7 +326,7 @@ model SystemEvent {
   id        String   @id @default(cuid())
   /// info | warn | error
   level     String
-  /// app | worker | ollama | browser | db
+  /// app | worker | ollama | browser | db | orchestrator
   scope     String
   message   String
   data      String?
@@ -176,7 +336,7 @@ model SystemEvent {
   @@index([level, createdAt])
 }
 
-/// Heartbeat written by the background worker process (Stage 2).
+/// Heartbeat written by the background worker process.
 model WorkerHeartbeat {
   id         String   @id // "main"
   pid        Int

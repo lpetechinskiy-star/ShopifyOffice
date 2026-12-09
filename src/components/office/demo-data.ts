@@ -5,7 +5,7 @@
  */
 import type { OfficeSnapshot, TaskSummary } from "@/lib/data/types";
 
-function task(id: string, agentId: string, title: string, progress: number, step: string | null, status: TaskSummary["status"] = "working"): TaskSummary {
+function task(id: string, agentId: string, title: string, progress: number, step: string | null, status: TaskSummary["status"] = "running"): TaskSummary {
   const now = new Date().toISOString();
   return {
     id,

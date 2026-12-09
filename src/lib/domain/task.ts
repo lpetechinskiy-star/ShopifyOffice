@@ -1,35 +1,41 @@
 import { z } from "zod";
 
 /**
- * Task lifecycle. "interrupted" marks work that was running when the app or
- * worker stopped; it can be safely re-queued by the user.
+ * Task lifecycle.
+ * pending          — waits for dependencies
+ * queued           — ready, waits for a free worker slot
+ * running          — claimed by the worker (lease + heartbeat)
+ * waiting_approval — waits for a decision in the Approval Center
+ * completed / failed / cancelled — final
  */
 export const TASK_STATUSES = [
-  "idle",
+  "pending",
   "queued",
-  "working",
-  "completed",
+  "running",
   "waiting_approval",
+  "completed",
   "failed",
   "cancelled",
-  "interrupted",
 ] as const;
 
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 
-export const ACTIVE_TASK_STATUSES = ["queued", "working", "waiting_approval"] as const satisfies readonly TaskStatus[];
-export const FINISHED_TASK_STATUSES = ["completed", "failed", "cancelled", "interrupted"] as const satisfies readonly TaskStatus[];
+export const ACTIVE_TASK_STATUSES = ["pending", "queued", "running", "waiting_approval"] as const satisfies readonly TaskStatus[];
+export const FINISHED_TASK_STATUSES = ["completed", "failed", "cancelled"] as const satisfies readonly TaskStatus[];
+
+export function isFinished(status: string): boolean {
+  return (FINISHED_TASK_STATUSES as readonly string[]).includes(status);
+}
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
-  idle: "Idle",
+  pending: "Pending",
   queued: "Queued",
-  working: "Working",
+  running: "Running",
+  waiting_approval: "Waiting for Approval",
   completed: "Completed",
-  waiting_approval: "Waiting Approval",
   failed: "Failed",
   cancelled: "Cancelled",
-  interrupted: "Interrupted",
 };
 
 export const TaskPrioritySchema = z.number().int().min(0).max(3);

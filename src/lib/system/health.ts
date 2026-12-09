@@ -1,4 +1,3 @@
-import "server-only";
 import fs from "node:fs";
 import { db, ensureDbReady } from "@/lib/db";
 import { getDatabaseFilePath, getEnv } from "@/lib/env";
@@ -110,19 +109,28 @@ export async function checkWorker(): Promise<ComponentHealth> {
       return {
         id: "worker",
         label: "Worker",
-        state: "not_configured",
-        summary: "Не реализован",
-        hint: "Фоновый worker и очередь задач добавляются на Этапе 2.",
+        state: "offline",
+        summary: "Ещё не запускался",
+        hint: "npm run dev запускает веб-интерфейс вместе с worker; отдельно: npm run worker",
       };
     }
     const age = Date.now() - beat.lastBeatAt.getTime();
     if (age <= WORKER_HEARTBEAT_STALE_MS) {
+      const info = parseWorkerInfo(beat.info);
       return {
         id: "worker",
         label: "Worker",
         state: "ok",
-        summary: `Работает · PID ${beat.pid}`,
-        details: { pid: beat.pid, version: beat.version, lastBeatAt: beat.lastBeatAt.toISOString() },
+        summary: `Работает · ${info.running} из ${info.maxConcurrent} слотов`,
+        details: {
+          pid: beat.pid,
+          version: beat.version,
+          lastBeatAt: beat.lastBeatAt.toISOString(),
+          running: info.running,
+          maxConcurrent: info.maxConcurrent,
+          browserLaunched: info.browserLaunched,
+          browserPages: info.browserPages,
+        },
       };
     }
     return {
@@ -144,20 +152,67 @@ export async function checkWorker(): Promise<ComponentHealth> {
   }
 }
 
-export function checkBrowser(): ComponentHealth {
+const WorkerInfoSchema = z
+  .object({
+    running: z.number().default(0),
+    maxConcurrent: z.number().default(2),
+    browserLaunched: z.boolean().default(false),
+    browserPages: z.number().default(0),
+  })
+  .catch({ running: 0, maxConcurrent: 2, browserLaunched: false, browserPages: 0 });
+
+function parseWorkerInfo(raw: string | null) {
+  try {
+    return WorkerInfoSchema.parse(raw ? JSON.parse(raw) : {});
+  } catch {
+    return WorkerInfoSchema.parse({});
+  }
+}
+
+let browserCache: { at: number; value: { ok: boolean; path: string | null; error?: string } } | null = null;
+
+/** Headless Chromium: installed? enabled in Settings? currently open in the worker? */
+export async function checkBrowser(): Promise<ComponentHealth> {
+  if (!browserCache || Date.now() - browserCache.at > 60_000) {
+    const { browserInstalled } = await import("@/server/research/browser");
+    browserCache = { at: Date.now(), value: await browserInstalled() };
+  }
+  const installed = browserCache.value;
+  if (!installed.ok) {
+    return {
+      id: "browser",
+      label: "Playwright",
+      state: "not_configured",
+      summary: "Chromium не установлен",
+      hint: "Выполните: npx playwright install chromium",
+      details: { path: installed.path, error: installed.error ?? null },
+    };
+  }
+  let enabled = true;
+  try {
+    const row = await db.setting.findUnique({ where: { key: "browser" } });
+    if (row) enabled = (JSON.parse(row.value) as { enabled?: boolean }).enabled !== false;
+  } catch {
+    /* settings unavailable: report installation only */
+  }
+  if (!enabled) {
+    return { id: "browser", label: "Playwright", state: "warning", summary: "Отключён в настройках", hint: "Settings → Браузер" };
+  }
+  const beat = await db.workerHeartbeat.findUnique({ where: { id: "main" } }).catch(() => null);
+  const info = beat && Date.now() - beat.lastBeatAt.getTime() <= WORKER_HEARTBEAT_STALE_MS ? parseWorkerInfo(beat.info) : null;
   return {
     id: "browser",
     label: "Playwright",
-    state: "not_configured",
-    summary: "Не подключён",
-    hint: "Фоновый headless-браузер подключается на Этапе 4.",
+    state: "ok",
+    summary: info?.browserLaunched ? `Открыт · страниц: ${info.browserPages}` : "Готов (headless, запускается по требованию)",
+    details: { path: installed.path },
   };
 }
 
 export async function getSystemHealth(): Promise<SystemHealth> {
   const database = await checkDatabase();
-  const [ollama, worker] = await Promise.all([checkOllama(), checkWorker()]);
-  const components = [database, ollama, worker, checkBrowser()];
+  const [ollama, worker, browser] = await Promise.all([checkOllama(), checkWorker(), checkBrowser()]);
+  const components = [database, ollama, worker, browser];
   const { overall, summary } = deriveOverall(components);
   return { checkedAt: new Date().toISOString(), overall, overallSummary: summary, components };
 }

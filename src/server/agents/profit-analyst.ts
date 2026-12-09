@@ -1,0 +1,81 @@
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { calculateUnitEconomics, scenarioGrid, type UnitEconomicsInput } from "@/lib/finance/unit-economics";
+import { getSettings } from "@/server/settings";
+import { ProductTargetSchema, resolveProducts } from "@/server/agents/shared";
+import type { TaskRunner } from "@/server/agents/types";
+
+const Input = ProductTargetSchema.extend({
+  overrides: z
+    .object({
+      retailPrice: z.number().min(0).nullable().optional(),
+      costPrice: z.number().min(0).nullable().optional(),
+      shippingCost: z.number().min(0).nullable().optional(),
+      cpa: z.number().min(0).nullable().optional(),
+    })
+    .default({}),
+});
+
+/** No LLM: every number comes from sources, settings or user input. */
+export const profitAnalyst: TaskRunner<z.infer<typeof Input>, unknown> = {
+  kind: "profit-analyst.calculate",
+  agentId: "profit-analyst",
+  label: "Unit economics",
+  needsLlm: false,
+  inputSchema: Input,
+  async run(ctx, input) {
+    const products = await resolveProducts(ctx, input);
+    const finance = await getSettings("finance");
+    const reportIds: string[] = [];
+    for (const product of products) {
+      ctx.checkpoint();
+      await ctx.progress(30, `Расчёт: ${product.name}`);
+      const suppliers = await db.supplier.findMany({
+        where: { productId: product.id, unitPrice: { not: null }, verification: { not: "rejected" } },
+        orderBy: { unitPrice: "asc" },
+      });
+      const cheapest = suppliers[0] ?? null;
+      const base: UnitEconomicsInput = {
+        retailPrice: input.overrides.retailPrice ?? product.retailPrice ?? null,
+        costPrice: input.overrides.costPrice ?? cheapest?.unitPrice ?? product.costPrice ?? null,
+        shippingCost: input.overrides.shippingCost ?? cheapest?.shippingCost ?? null,
+        cpa: input.overrides.cpa ?? finance.defaultCpa,
+        paymentFeePercent: finance.paymentFeePercent,
+        paymentFeeFixed: finance.paymentFeeFixed,
+        platformFeePercent: finance.platformFeePercent,
+        taxPercent: finance.taxPercent,
+        otherCostPerOrder: finance.otherCostPerOrder,
+      };
+      const result = calculateUnitEconomics(base);
+      const prices = base.retailPrice ? [0.8, 1, 1.2].map((k) => Math.round(base.retailPrice! * k * 100) / 100) : [];
+      const cpas = result.breakEvenCpa && result.breakEvenCpa > 0 ? [0.5, 0.75, 1].map((k) => Math.round(result.breakEvenCpa! * k * 100) / 100) : base.cpa !== null ? [base.cpa] : [];
+      const scenarios = prices.length && cpas.length ? scenarioGrid(base, prices, cpas) : [];
+      const provenance = {
+        retailPrice: input.overrides.retailPrice != null ? "user" : product.retailPrice !== null ? "source" : "unknown",
+        costPrice: input.overrides.costPrice != null ? "user" : cheapest?.unitPrice != null ? `supplier:${cheapest.name}` : "unknown",
+        shippingCost: input.overrides.shippingCost != null ? "user" : cheapest?.shippingCost != null ? `supplier:${cheapest.name}` : "unknown",
+        cpa: input.overrides.cpa != null ? "user" : finance.defaultCpa !== null ? "settings" : "unknown",
+        fees: "settings",
+      };
+      const summary = result.complete
+        ? `Чистая прибыль на заказ $${result.netProfit}, маржа ${Math.round((result.netMargin ?? 0) * 100)}%, break-even CPA $${result.breakEvenCpa}.`
+        : `Недостаточно данных для полного расчёта. Не хватает: ${result.missing.map((m) => m.label).join(", ")}.`;
+      const report = await db.report.create({
+        data: {
+          kind: "profit",
+          title: `Unit economics: ${product.name}`,
+          summary,
+          data: JSON.stringify({ input: base, result, scenarios, provenance, supplier: cheapest ? { id: cheapest.id, name: cheapest.name } : null }),
+          productId: product.id,
+          taskId: ctx.taskId,
+        },
+      });
+      if (result.netMargin !== null && product.costPrice === null && cheapest?.unitPrice != null) {
+        await db.product.update({ where: { id: product.id }, data: { costPrice: cheapest.unitPrice, costSourceId: cheapest.sourceId } });
+      }
+      reportIds.push(report.id);
+      await ctx.log(summary);
+    }
+    return { reportIds, productIds: products.map((p) => p.id) };
+  },
+};

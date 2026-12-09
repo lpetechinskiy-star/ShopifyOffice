@@ -37,7 +37,7 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
   const [agents, working, queuedCount, completed, productTotal, latestProducts, pendingApprovals, failed24, failedTasks, events] =
     await Promise.all([
       getAgentsOverview(),
-      db.task.findMany({ where: { status: "working" }, orderBy: { startedAt: "asc" }, take: 6 }),
+      db.task.findMany({ where: { status: "running" }, orderBy: { startedAt: "asc" }, take: 6 }),
       db.task.count({ where: { status: "queued" } }),
       db.task.findMany({ where: { status: "completed" }, orderBy: { completedAt: "desc" }, take: 4 }),
       db.product.count(),

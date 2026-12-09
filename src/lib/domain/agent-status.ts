@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * What the office shows for an agent. It is derived from real task and
  * approval rows — never stored — so an agent can only look "working" while it
- * actually has a task in status "working".
+ * actually has a task in status "running".
  */
 export const AGENT_ACTIVITIES = ["working", "waiting_approval", "queued", "error", "idle", "disabled"] as const;
 export const AgentActivitySchema = z.enum(AGENT_ACTIVITIES);
@@ -35,6 +35,6 @@ export function deriveAgentActivity(input: AgentActivityInput): AgentActivity {
   if (input.waitingApprovalTasks > 0 || input.pendingApprovals > 0) return "waiting_approval";
   if (!input.enabled) return "disabled";
   if (input.queuedTasks > 0) return "queued";
-  if (input.lastFinishedStatus === "failed" || input.lastFinishedStatus === "interrupted") return "error";
+  if (input.lastFinishedStatus === "failed") return "error";
   return "idle";
 }
