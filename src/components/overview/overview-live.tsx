@@ -472,7 +472,7 @@ export function OverviewLive({ initial }: { initial: OfficeSnapshot | null }) {
         <motion.div
           variants={fadeUp}
           id="mission"
-          className="grid scroll-mt-6 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
+          className="grid scroll-mt-6 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
         >
           <CurrentMission workflows={snapshot.workflows} />
           <Roster snapshot={snapshot} />
