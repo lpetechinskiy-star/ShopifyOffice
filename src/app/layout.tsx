@@ -4,6 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import { MobileTopBar, Sidebar } from "@/components/layout/sidebar";
 import { SystemStatusProvider } from "@/components/layout/system-status-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { CursorGlow } from "@/components/ui/cursor-glow";
 import "@fontsource-variable/inter-tight";
 import "./globals.css";
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </SystemStatusProvider>
         </TooltipProvider>
+        <CursorGlow />
       </body>
     </html>
   );

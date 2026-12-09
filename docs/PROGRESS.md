@@ -62,7 +62,13 @@ Next.js 16, TypeScript strict, Tailwind 4, shadcn/ui, Prisma 7 + SQLite. Sidebar
 * Страница агента: системный промпт, тестовая задача, остановка текущей задачи, настройки.
 * Экспорт CSV/JSON: задачи, товары, поставщики, отчёты, источники, подтверждения.
 
-**Тесты:** 64 unit/integration (Vitest, реальная SQLite, fake Ollama) и 13 UI-тестов (Playwright, headless).
+**Тесты:** 64 unit/integration (Vitest, реальная SQLite, fake Ollama) и 15 UI-тестов (Playwright, headless).
+
+## Ambient-свет ✅
+
+* `ShaderCanvas` — анимированный зелёный свет за заголовками ключевых страниц, CSS-фолбэк без WebGL, пауза вне экрана/во вкладке, один GL-контекст за раз.
+* `CursorGlow` — мягкий свет за курсором с плавным отставанием, без перехвата кликов, выключен на тач и при reduced motion.
+* Токены `--ambient-glow`, `--ambient-deep` в `globals.css`; утилиты не дублируются (`cn` и reduced motion переиспользуют существующие).
 
 ## Не реализовано / требует ручной настройки
 

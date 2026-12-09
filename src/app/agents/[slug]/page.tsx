@@ -18,6 +18,7 @@ import { getProductOptions } from "@/lib/data/modules";
 import { AgentSettingsForm } from "@/components/agents/agent-settings-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AmbientBackdrop } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function generateStaticParams() {
@@ -305,20 +306,23 @@ async function AgentPageContent({ params }: { params: PageProps<"/agents/[slug]"
 
   return (
     <>
-      <Link href="/agents" className="mb-4 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-3.5" />
-        Все агенты
-      </Link>
-      <header className="mb-4 flex items-start gap-4">
-        <AgentPortrait id={def.id} className="size-14" />
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">
-            {def.name} <span className="font-normal text-muted-foreground">· {def.role}</span>
-          </h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">{def.tagline}</p>
-          <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-foreground/80">{def.description}</p>
-        </div>
-      </header>
+      <section className="relative isolate">
+        <AmbientBackdrop focus={[0.8, 0.3]} className="-bottom-4" />
+        <Link href="/agents" className="mb-4 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
+          <ChevronLeft className="size-3.5" />
+          Все агенты
+        </Link>
+        <header className="mb-4 flex items-start gap-4">
+          <AgentPortrait id={def.id} className="size-14" />
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight">
+              {def.name} <span className="font-normal text-muted-foreground">· {def.role}</span>
+            </h1>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">{def.tagline}</p>
+            <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-foreground/80">{def.description}</p>
+          </div>
+        </header>
+      </section>
       <Suspense fallback={<LiveFallback />}>
         <AgentLiveData def={def} />
       </Suspense>

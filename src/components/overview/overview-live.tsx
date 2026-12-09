@@ -12,6 +12,7 @@ import {
 import type { OfficeSnapshot, WorkflowSummary } from "@/lib/data/types";
 import { getAgentDefinition } from "@/lib/agents/registry";
 import { formatRelative } from "@/lib/format";
+import { AmbientBackdrop } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { duration, ease, fadeUp, stagger } from "@/lib/motion";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -433,8 +434,9 @@ export function OverviewLive({ initial }: { initial: OfficeSnapshot | null }) {
     >
       <motion.div
         variants={fadeUp}
-        className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4"
+        className="relative isolate flex flex-wrap items-end justify-between gap-x-8 gap-y-4"
       >
+        <AmbientBackdrop focus={[0.76, 0.3]} intensity={0.6} className="-bottom-6" />
         <Headline snapshot={snapshot} />
         <div className="flex items-center gap-4 pb-1">
           <DemoToggle feed={feed} />

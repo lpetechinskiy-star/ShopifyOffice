@@ -11,6 +11,7 @@ export default function OfficePage() {
   return (
     <>
       <PageHeader
+        ambient
         eyebrow="AI Office"
         title="Виртуальный офис"
         description="Анимация включается только при реальной активной задаче. Нажмите на сотрудника, чтобы открыть его страницу."

@@ -41,6 +41,11 @@
   /* Muted metallic for editorial details */
   --bronze: oklch(0.72 0.05 70);
 
+  /* Ambient light: a muted lime derived from --brand (lower chroma, lower
+     lightness) for shader backdrops and the cursor glow. Never neon. */
+  --ambient-glow: oklch(0.74 0.115 128);
+  --ambient-deep: oklch(0.4 0.075 140);
+
   --sidebar: oklch(0.142 0.005 60);
   --sidebar-foreground: var(--foreground);
   --sidebar-border: oklch(0.225 0.006 60);
@@ -86,6 +91,8 @@
   --color-brand-deep: var(--brand-deep);
   --color-brand-soft: var(--brand-soft);
   --color-bronze: var(--bronze);
+  --color-ambient-glow: var(--ambient-glow);
+  --color-ambient-deep: var(--ambient-deep);
   --color-elevated: var(--elevated);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -123,6 +130,49 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse-ring { animation: none !important; }
+}
+
+/*
+ * Ambient shader backdrop (components/ui/shader-canvas.tsx). The element is
+ * positioned by its parent; this only handles edges, fallback and fade-in.
+ * The mask fades every side that can meet content so no canvas edge shows.
+ */
+.ambient-shader {
+  position: absolute;
+  overflow: hidden;
+  contain: strict;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
+    linear-gradient(to bottom, #000 35%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
+    linear-gradient(to bottom, #000 35%, transparent);
+  mask-composite: intersect;
+}
+/* Static light, shown before WebGL is ready and kept when it is unavailable */
+.ambient-shader__fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(34% 62% at var(--ambient-fx, 78%) var(--ambient-fy, 25%), color-mix(in oklch, var(--ambient-glow) 11%, transparent), transparent 72%),
+    radial-gradient(55% 85% at calc(var(--ambient-fx, 78%) - 16%) 0%, color-mix(in oklch, var(--ambient-deep) 20%, transparent), transparent 75%);
+  transition: opacity 0.9s ease;
+}
+.ambient-shader__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.ambient-shader[data-state="ready"] .ambient-shader__fallback { opacity: 0; }
+.ambient-shader[data-state="ready"] .ambient-shader__canvas { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-shader__fallback,
+  .ambient-shader__canvas { transition: none; }
 }
 
 @layer base {

@@ -51,7 +51,7 @@ async function MarketContent() {
 export default function MarketPage() {
   return (
     <>
-      <PageHeader eyebrow="Market Intelligence" title="Анализ рынка США" description="Спрос, конкуренты, цены, жалобы и насыщенность ниши. У каждого вывода — основание: факт из источника, оценка или гипотеза." />
+      <PageHeader ambient eyebrow="Market Intelligence" title="Анализ рынка США" description="Спрос, конкуренты, цены, жалобы и насыщенность ниши. У каждого вывода — основание: факт из источника, оценка или гипотеза." />
       <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
         <MarketContent />
       </Suspense>

@@ -44,6 +44,20 @@ test.describe("Shopify AI Command Center", () => {
     await expect(page).toHaveURL(/\/agents\/store-manager$/, { timeout: 15_000 });
   });
 
+  test("ambient light stays decorative: hero shader and cursor glow never take input", async ({ page }) => {
+    await page.goto("/");
+    const backdrop = page.locator("main .ambient-shader").first();
+    await expect(backdrop).toHaveAttribute("aria-hidden", "true");
+    await expect(backdrop).toHaveCSS("pointer-events", "none");
+    // the glow follows a real mouse and must let clicks through to the UI below it
+    await page.mouse.move(400, 300);
+    await page.mouse.move(640, 200, { steps: 5 });
+    const glow = page.getByTestId("cursor-glow");
+    await expect(glow).toHaveCSS("pointer-events", "none");
+    await page.locator("main").getByRole("link", { name: "Новая миссия" }).click();
+    await expect(page).toHaveURL(/#mission$/);
+  });
+
   test("agent settings validate input and persist to SQLite", async ({ page }) => {
     await page.goto("/agents/market-analyst");
     const form = page.getByTestId("agent-settings-form");

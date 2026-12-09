@@ -159,6 +159,7 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
   return (
     <>
       <PageHeader
+        ambient
         eyebrow="Product Research"
         title="Исследование товаров"
         description="Кандидаты от Product Hunter и ваши импортированные товары. Оценка 0–100: 70% — критерии модели, 30% — подтверждающие источники; без источников не выше 60."
