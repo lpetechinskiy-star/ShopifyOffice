@@ -1,0 +1,400 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { PerformanceMonitor } from "@react-three/drei";
+import {
+  Bloom,
+  EffectComposer,
+  N8AO,
+  SMAA,
+  ToneMapping,
+  Vignette,
+} from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
+import { AGENTS, getAgentDefinition } from "@/lib/agents/registry";
+import type { AgentActivity } from "@/lib/domain/agent-status";
+import type { OfficeSnapshot } from "@/lib/data/types";
+import {
+  CAMERA,
+  SEAT,
+  STATIONS,
+  focusFraming,
+  type StationLayout,
+} from "@/components/office3d/layout";
+import { Room } from "@/components/office3d/environment";
+import { Lighting } from "@/components/office3d/lighting";
+import {
+  Station,
+  useStationMaterials,
+  type StationMaterials,
+} from "@/components/office3d/station";
+import { Character, poseFor } from "@/components/office3d/characters";
+import { projectScene } from "@/components/office3d/projection";
+import {
+  QUALITY,
+  type OfficeController,
+  type SceneQuality,
+} from "@/components/office3d/controller";
+
+/* ------------------------------------------------------------------ */
+/* Station + character, lit by the agent's real state                  */
+/* ------------------------------------------------------------------ */
+
+const SCREEN_IDLE = new THREE.Color("#141c1c");
+const SCREEN_ERROR = new THREE.Color("#4a1d1a");
+const SCREEN_OFF = new THREE.Color("#050506");
+const MARK_ON = new THREE.Color("#95bf47").multiplyScalar(1.15);
+const MARK_DIM = new THREE.Color("#3a3d40");
+const WHITE = new THREE.Color("#ffffff");
+
+function paintScreens(
+  mats: StationMaterials,
+  activity: AgentActivity | undefined,
+  accent: string,
+) {
+  const glow = new THREE.Color(accent).lerp(WHITE, 0.35);
+  switch (activity) {
+    case "working":
+      mats.screen.color.copy(glow).multiplyScalar(1.25);
+      mats.monitor.color.copy(glow).multiplyScalar(0.5);
+      mats.mark.color.copy(MARK_ON);
+      break;
+    case "queued":
+    case "waiting_approval":
+      mats.screen.color.copy(glow).multiplyScalar(0.45);
+      mats.monitor.color.copy(glow).multiplyScalar(0.35);
+      mats.mark.color.copy(MARK_DIM);
+      break;
+    case "error":
+      mats.screen.color.copy(SCREEN_ERROR);
+      mats.monitor.color.copy(SCREEN_ERROR);
+      mats.mark.color.copy(MARK_DIM);
+      break;
+    case "disabled":
+      mats.screen.color.copy(SCREEN_OFF);
+      mats.monitor.color.copy(SCREEN_OFF);
+      mats.mark.color.copy(SCREEN_OFF);
+      break;
+    default:
+      mats.screen.color.copy(SCREEN_IDLE);
+      mats.monitor.color.copy(SCREEN_IDLE);
+      mats.mark.color.copy(MARK_DIM);
+  }
+}
+
+function StationNode({
+  layout,
+  activity,
+  index,
+  reduced,
+}: {
+  layout: StationLayout;
+  activity: AgentActivity | undefined;
+  index: number;
+  reduced: boolean;
+}) {
+  const def = getAgentDefinition(layout.id) ?? AGENTS[index];
+  const mats = useStationMaterials();
+  const invalidate = useThree((s) => s.invalidate);
+
+  // "completed" is a real transition: a running task just finished
+  const prev = useRef(activity);
+  const [justCompleted, setJustCompleted] = useState(false);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = activity;
+    if (was === "working" && activity === "idle") {
+      setJustCompleted(true);
+      const t = setTimeout(() => setJustCompleted(false), 4500);
+      return () => clearTimeout(t);
+    }
+    setJustCompleted(false);
+  }, [activity]);
+
+  useEffect(() => {
+    paintScreens(mats, activity, def.appearance.accent);
+    invalidate();
+  }, [mats, activity, def.appearance.accent, invalidate]);
+
+  return (
+    <Station
+      layout={layout}
+      mats={mats}
+      active={activity === "working"}
+      chairColor="#2a2522"
+    >
+      <group position={[0, 0, SEAT.z + 0.12]}>
+        <Character
+          appearance={def.appearance}
+          pose={poseFor(activity, justCompleted)}
+          seed={index + 1}
+          reducedMotion={reduced}
+        />
+      </group>
+    </Station>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Camera rig: hover lean, focus dolly, return transition              */
+/* ------------------------------------------------------------------ */
+
+export interface SceneView {
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+}
+
+const HOME_POS = new THREE.Vector3(...CAMERA.position);
+const HOME_TGT = new THREE.Vector3(...CAMERA.target);
+
+function CameraRig({
+  ctl,
+  reduced,
+  view,
+}: {
+  ctl: OfficeController;
+  reduced: boolean;
+  view?: SceneView;
+}) {
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const rig = useRef({
+    pos: new THREE.Vector3(),
+    tgt: new THREE.Vector3(),
+    wantPos: new THREE.Vector3(),
+    wantTgt: new THREE.Vector3(),
+    init: false,
+    arrived: false,
+    lastW: 0,
+    lastH: 0,
+    lastKey: "",
+  });
+
+  useFrame((_, rawDt) => {
+    const r = rig.current;
+    const dt = Math.min(rawDt, 0.1);
+    if (view) {
+      r.wantPos.set(...view.position);
+      r.wantTgt.set(...view.target);
+    } else if (ctl.focus) {
+      const s = STATIONS.find((x) => x.id === ctl.focus)!;
+      const f = focusFraming(s);
+      r.wantPos.set(...f.position);
+      r.wantTgt.set(...f.target);
+    } else {
+      r.wantPos.copy(HOME_POS);
+      r.wantTgt.copy(HOME_TGT);
+      const h = ctl.hovered && STATIONS.find((x) => x.id === ctl.hovered);
+      if (h && !reduced) {
+        // a slight lean towards the hovered desk, like a camera operator noticing
+        r.wantTgt.x += (h.x - r.wantTgt.x) * 0.1;
+        r.wantTgt.z += (h.z - r.wantTgt.z) * 0.06;
+        r.wantPos.x += h.x * 0.05;
+        r.wantPos.z -= 0.18;
+      }
+    }
+
+    if (!r.init) {
+      r.init = true;
+      const back = ctl.takeReturn();
+      const from =
+        back && !reduced && !view
+          ? STATIONS.find((x) => x.id === back)
+          : undefined;
+      if (from) {
+        const f = focusFraming(from);
+        r.pos.set(...f.position);
+        r.tgt.set(...f.target);
+      } else {
+        r.pos.copy(r.wantPos);
+        r.tgt.copy(r.wantTgt);
+      }
+    }
+
+    const k = reduced ? 1000 : ctl.focus ? 3.4 : 2.2;
+    r.pos.x = THREE.MathUtils.damp(r.pos.x, r.wantPos.x, k, dt);
+    r.pos.y = THREE.MathUtils.damp(r.pos.y, r.wantPos.y, k, dt);
+    r.pos.z = THREE.MathUtils.damp(r.pos.z, r.wantPos.z, k, dt);
+    r.tgt.x = THREE.MathUtils.damp(r.tgt.x, r.wantTgt.x, k, dt);
+    r.tgt.y = THREE.MathUtils.damp(r.tgt.y, r.wantTgt.y, k, dt);
+    r.tgt.z = THREE.MathUtils.damp(r.tgt.z, r.wantTgt.z, k, dt);
+    camera.position.copy(r.pos);
+    camera.lookAt(r.tgt);
+
+    if (ctl.focus) {
+      if (!r.arrived && r.pos.distanceTo(r.wantPos) < 0.12) {
+        r.arrived = true;
+        ctl.arrived();
+      }
+    } else r.arrived = false;
+
+    // keep the DOM overlay glued to the scene (only when something moved)
+    const key = `${r.pos.x.toFixed(4)},${r.pos.y.toFixed(4)},${r.pos.z.toFixed(4)},${r.tgt.x.toFixed(4)},${r.tgt.z.toFixed(4)}`;
+    if (
+      ctl.hasSink &&
+      (key !== r.lastKey || size.width !== r.lastW || size.height !== r.lastH)
+    ) {
+      r.lastKey = key;
+      r.lastW = size.width;
+      r.lastH = size.height;
+      ctl.emit(projectScene(camera, size.width, size.height));
+    }
+  });
+  return null;
+}
+
+/** A soft warm pool of light that finds the hovered desk. */
+function HoverLight({ ctl }: { ctl: OfficeController }) {
+  const light = useRef<THREE.PointLight>(null);
+  useFrame((_, dt) => {
+    const l = light.current;
+    if (!l) return;
+    const s = ctl.hovered && STATIONS.find((x) => x.id === ctl.hovered);
+    if (s) l.position.set(s.x, 2.1, s.z + 0.2);
+    l.intensity = THREE.MathUtils.damp(
+      l.intensity,
+      s ? 3.2 : 0,
+      6,
+      Math.min(dt, 0.1),
+    );
+  });
+  return (
+    <pointLight
+      ref={light}
+      color="#ffd8b0"
+      intensity={0}
+      distance={3.4}
+      decay={1.6}
+    />
+  );
+}
+
+/** Frame-capped render loop that only runs while the office is on screen. */
+function Ticker({ fps, active }: { fps: number; active: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!active) return;
+    let id = 0;
+    let last = 0;
+    const step = 1000 / fps;
+    const loop = (t: number) => {
+      id = requestAnimationFrame(loop);
+      if (t - last >= step - 1) {
+        last = t;
+        invalidate();
+      }
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
+  }, [fps, active, invalidate]);
+  return null;
+}
+
+function Effects() {
+  return (
+    <EffectComposer multisampling={0} enableNormalPass={false}>
+      <N8AO
+        aoRadius={0.55}
+        intensity={2.2}
+        distanceFalloff={0.6}
+        halfRes
+        quality="medium"
+      />
+      <Bloom
+        mipmapBlur
+        intensity={0.55}
+        luminanceThreshold={0.92}
+        luminanceSmoothing={0.2}
+        radius={0.7}
+      />
+      <ToneMapping mode={ToneMappingMode.AGX} />
+      <Vignette offset={0.28} darkness={0.55} />
+      <SMAA />
+    </EffectComposer>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Root                                                                */
+/* ------------------------------------------------------------------ */
+
+export interface OfficeCanvasProps {
+  snapshot: OfficeSnapshot;
+  ctl: OfficeController;
+  quality?: SceneQuality;
+  reduced?: boolean;
+  active?: boolean;
+  view?: SceneView;
+  onReady?: () => void;
+}
+
+export default function OfficeCanvas({
+  snapshot,
+  ctl,
+  quality = QUALITY.high,
+  reduced = false,
+  active = true,
+  view,
+  onReady,
+}: OfficeCanvasProps) {
+  const [dpr, setDpr] = useState(quality.dpr[1]);
+  const activity = useMemo(
+    () => new Map(snapshot.agents.map((a) => [a.id, a.activity])),
+    [snapshot.agents],
+  );
+  return (
+    <Canvas
+      frameloop="demand"
+      shadows={quality.shadows}
+      dpr={[quality.dpr[0], dpr]}
+      flat={quality.effects}
+      gl={{
+        antialias: !quality.effects,
+        powerPreference: "high-performance",
+        toneMapping: quality.effects
+          ? THREE.NoToneMapping
+          : THREE.AgXToneMapping,
+      }}
+      camera={{
+        position: view?.position ?? CAMERA.position,
+        fov: view?.fov ?? CAMERA.fov,
+        near: 0.05,
+        far: 80,
+      }}
+      onCreated={({ camera }) => {
+        camera.lookAt(...(view?.target ?? CAMERA.target));
+        // two frames so the first lit image is on screen before the poster fades
+        requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()));
+      }}
+      aria-hidden
+    >
+      <color attach="background" args={["#0e0d0c"]} />
+      {quality.tier !== "low" && (
+        <PerformanceMonitor
+          onDecline={() => setDpr((d) => Math.max(quality.dpr[0], d - 0.25))}
+          onIncline={() => setDpr((d) => Math.min(quality.dpr[1], d + 0.25))}
+        />
+      )}
+      {quality.fps > 0 && <Ticker fps={reduced ? 6 : quality.fps} active={active} />}
+      <CameraRig ctl={ctl} reduced={reduced} view={view} />
+      <Suspense fallback={null}>
+        <Room reflections={quality.reflections} />
+        <Lighting shadows={quality.shadows} />
+        <HoverLight ctl={ctl} />
+        {STATIONS.map((s, i) => (
+          <StationNode
+            key={s.id}
+            layout={s}
+            index={i}
+            activity={activity.get(s.id)}
+            reduced={reduced}
+          />
+        ))}
+        {quality.effects && <Effects />}
+      </Suspense>
+    </Canvas>
+  );
+}

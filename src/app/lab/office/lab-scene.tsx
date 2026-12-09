@@ -1,0 +1,57 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { buildDemoSnapshot } from "@/components/office/demo-data";
+import { createController, QUALITY } from "@/components/office3d/controller";
+
+/** Development harness: renders the bare scene for visual checks and portraits. */
+const OfficeLab = dynamic(
+  () =>
+    import("@/components/office3d/scene").then((m) => {
+      const Canvas = m.default;
+      return function Lab() {
+        const q = new URLSearchParams(window.location.search);
+        const c = q.get("cam")?.split(",").map(Number);
+        const view =
+          c && c.length === 7
+            ? {
+                position: [c[0], c[1], c[2]] as [number, number, number],
+                target: [c[3], c[4], c[5]] as [number, number, number],
+                fov: c[6],
+              }
+            : undefined;
+        const snapshot = buildDemoSnapshot(Number(q.get("tick") ?? 3));
+        if (q.get("idle"))
+          snapshot.agents = snapshot.agents.map((a) => ({
+            ...a,
+            activity: "idle",
+            activeTask: null,
+          }));
+        return (
+          <Canvas
+            snapshot={snapshot}
+            ctl={createController()}
+            view={view}
+            quality={QUALITY.high}
+            reduced={q.has("still")}
+          />
+        );
+      };
+    }),
+  { ssr: false },
+);
+
+export function LabScene() {
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 100,
+        background: "#0e0d0c",
+      }}
+    >
+      <OfficeLab />
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import { MobileTopBar, Sidebar } from "@/components/layout/sidebar";
 import { SystemStatusProvider } from "@/components/layout/system-status-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import "@fontsource-variable/inter-tight";
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -5,7 +5,14 @@
  */
 import type { OfficeSnapshot, TaskSummary } from "@/lib/data/types";
 
-function task(id: string, agentId: string, title: string, progress: number, step: string | null, status: TaskSummary["status"] = "running"): TaskSummary {
+function task(
+  id: string,
+  agentId: string,
+  title: string,
+  progress: number,
+  step: string | null,
+  status: TaskSummary["status"] = "running",
+): TaskSummary {
   const now = new Date().toISOString();
   return {
     id,
@@ -24,9 +31,27 @@ function task(id: string, agentId: string, title: string, progress: number, step
 
 export function buildDemoSnapshot(tick: number): OfficeSnapshot {
   const p = (base: number) => Math.min(99, (base + tick * 3) % 100);
-  const hunter = task("demo-1", "product-hunter", "[DEMO] Поиск товаров: уход за питомцами", p(34), "[DEMO] Анализ отзывов кандидатов");
-  const analyst = task("demo-2", "market-analyst", "[DEMO] Анализ конкурентов: posture corrector", p(62), "[DEMO] Сравнение цен конкурентов");
-  const ads = task("demo-3", "ad-strategist", "[DEMO] Hooks для TikTok", p(12), "[DEMO] Генерация вариантов hook");
+  const hunter = task(
+    "demo-1",
+    "product-hunter",
+    "[DEMO] Поиск товаров: уход за питомцами",
+    p(34),
+    "[DEMO] Анализ отзывов кандидатов",
+  );
+  const analyst = task(
+    "demo-2",
+    "market-analyst",
+    "[DEMO] Анализ конкурентов: posture corrector",
+    p(62),
+    "[DEMO] Сравнение цен конкурентов",
+  );
+  const ads = task(
+    "demo-3",
+    "ad-strategist",
+    "[DEMO] Hooks для TikTok",
+    p(12),
+    "[DEMO] Генерация вариантов hook",
+  );
   const now = Date.now();
   const ago = (min: number) => new Date(now - min * 60_000).toISOString();
 
@@ -40,12 +65,54 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
       components: [],
     },
     agents: [
-      { id: "product-hunter", enabled: true, activity: "working", activeTask: hunter, queuedCount: 1, pendingApprovals: 0 },
-      { id: "market-analyst", enabled: true, activity: "working", activeTask: analyst, queuedCount: 0, pendingApprovals: 0 },
-      { id: "supplier-manager", enabled: true, activity: "waiting_approval", activeTask: null, queuedCount: 0, pendingApprovals: 1 },
-      { id: "ad-strategist", enabled: true, activity: "working", activeTask: ads, queuedCount: 0, pendingApprovals: 0 },
-      { id: "profit-analyst", enabled: true, activity: "queued", activeTask: null, queuedCount: 2, pendingApprovals: 0 },
-      { id: "store-manager", enabled: true, activity: "idle", activeTask: null, queuedCount: 0, pendingApprovals: 0 },
+      {
+        id: "product-hunter",
+        enabled: true,
+        activity: "working",
+        activeTask: hunter,
+        queuedCount: 1,
+        pendingApprovals: 0,
+      },
+      {
+        id: "market-analyst",
+        enabled: true,
+        activity: "working",
+        activeTask: analyst,
+        queuedCount: 0,
+        pendingApprovals: 0,
+      },
+      {
+        id: "supplier-manager",
+        enabled: true,
+        activity: "waiting_approval",
+        activeTask: null,
+        queuedCount: 0,
+        pendingApprovals: 1,
+      },
+      {
+        id: "ad-strategist",
+        enabled: true,
+        activity: "working",
+        activeTask: ads,
+        queuedCount: 0,
+        pendingApprovals: 0,
+      },
+      {
+        id: "profit-analyst",
+        enabled: true,
+        activity: "queued",
+        activeTask: null,
+        queuedCount: 2,
+        pendingApprovals: 0,
+      },
+      {
+        id: "store-manager",
+        enabled: true,
+        activity: "idle",
+        activeTask: null,
+        queuedCount: 0,
+        pendingApprovals: 0,
+      },
     ],
     kpis: {
       activeAgents: 3,
@@ -58,7 +125,15 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
       totalComponents: 4,
     },
     workflows: [
-      { id: "demo-wf", title: "[DEMO] Найти evergreen-товары для дома", status: "running", progress: 43, steps: 7, doneSteps: 3, createdAt: ago(18) },
+      {
+        id: "demo-wf",
+        title: "[DEMO] Найти evergreen-товары для дома",
+        status: "running",
+        progress: 43,
+        steps: 7,
+        doneSteps: 3,
+        createdAt: ago(18),
+      },
     ],
     screen: {
       workingTasks: [
@@ -69,14 +144,51 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
       queuedCount: 3,
       activeAgents: 3,
       recentCompleted: [
-        { ...task("demo-4", "profit-analyst", "[DEMO] Unit economics: LED mirror", 100, null, "completed"), completedAt: ago(12), agentName: "Felix" },
-        { ...task("demo-5", "store-manager", "[DEMO] Чек-лист запуска магазина", 100, null, "completed"), completedAt: ago(40), agentName: "Nora" },
+        {
+          ...task(
+            "demo-4",
+            "profit-analyst",
+            "[DEMO] Unit economics: LED mirror",
+            100,
+            null,
+            "completed",
+          ),
+          completedAt: ago(12),
+          agentName: "Felix",
+        },
+        {
+          ...task(
+            "demo-5",
+            "store-manager",
+            "[DEMO] Чек-лист запуска магазина",
+            100,
+            null,
+            "completed",
+          ),
+          completedAt: ago(40),
+          agentName: "Nora",
+        },
       ],
-      products: { total: 7, latest: [{ id: "demo-p1", name: "[DEMO] Self-cleaning pet brush", status: "promising", researchedAt: ago(25) }] },
+      products: {
+        total: 7,
+        latest: [
+          {
+            id: "demo-p1",
+            name: "[DEMO] Self-cleaning pet brush",
+            status: "promising",
+            researchedAt: ago(25),
+          },
+        ],
+      },
       pendingApprovals: 1,
       failedLast24h: 0,
       errors: [],
-      warnings: [{ id: "demo-w1", message: "[DEMO] Поставщик: письмо ждёт подтверждения" }],
+      warnings: [
+        {
+          id: "demo-w1",
+          message: "[DEMO] Поставщик: письмо ждёт подтверждения",
+        },
+      ],
     },
   };
 }

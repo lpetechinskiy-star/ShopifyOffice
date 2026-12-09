@@ -6,7 +6,7 @@ import { ChevronLeft, ExternalLink } from "lucide-react";
 import { AGENTS, TOOLS, getAgentDefinition, isAgentId, type AgentDefinition } from "@/lib/agents/registry";
 import { getAgentDetail } from "@/lib/data/agents";
 import { formatDateTime, formatDuration, formatPercent, formatRelative } from "@/lib/format";
-import { AgentAvatar } from "@/components/office/person";
+import { AgentPortrait } from "@/components/office3d/agent-portrait";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { TaskList } from "@/components/agents/task-row";
@@ -310,7 +310,7 @@ async function AgentPageContent({ params }: { params: PageProps<"/agents/[slug]"
         Все агенты
       </Link>
       <header className="mb-4 flex items-start gap-4">
-        <AgentAvatar appearance={def.appearance} className="size-14" />
+        <AgentPortrait id={def.id} className="size-14" />
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">
             {def.name} <span className="font-normal text-muted-foreground">· {def.role}</span>

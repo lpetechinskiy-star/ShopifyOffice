@@ -1,0 +1,504 @@
+"use client";
+
+import { useMemo } from "react";
+import * as THREE from "three";
+import { MeshReflectorMaterial, RoundedBox } from "@react-three/drei";
+import { ROOM } from "@/components/office3d/layout";
+import { materials } from "@/components/office3d/materials";
+import { floorTexture, skylineTexture } from "@/components/office3d/textures";
+import { Books, Vase } from "@/components/office3d/furniture";
+import { LeafTree, Palm, SnakePlant } from "@/components/office3d/plants";
+
+const W = ROOM.maxX - ROOM.minX;
+const H = ROOM.height;
+export const SCREEN = {
+  x: 0,
+  y: 2.6,
+  w: 5.8,
+  h: 2.32,
+  z: ROOM.backZ + 0.09,
+} as const;
+
+export function Floor({ reflections }: { reflections: boolean }) {
+  const map = useMemo(() => {
+    const t = floorTexture().clone();
+    t.repeat.set(W / 2.4, (ROOM.frontZ - ROOM.backZ) / 2.4);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0, (ROOM.frontZ + ROOM.backZ) / 2]}
+      receiveShadow
+    >
+      <planeGeometry args={[W, ROOM.frontZ - ROOM.backZ]} />
+      {reflections ? (
+        <MeshReflectorMaterial
+          map={map}
+          color="#34322f"
+          roughness={0.34}
+          metalness={0.25}
+          blur={[420, 120]}
+          resolution={768}
+          mixBlur={1}
+          mixStrength={4}
+          mixContrast={1.05}
+          depthScale={0.9}
+          minDepthThreshold={0.35}
+          maxDepthThreshold={1.3}
+          mirror={0.6}
+        />
+      ) : (
+        <meshStandardMaterial
+          map={map}
+          color="#3a3633"
+          roughness={0.45}
+          metalness={0.2}
+        />
+      )}
+    </mesh>
+  );
+}
+
+function BackWall() {
+  const m = materials();
+  return (
+    <group>
+      <mesh
+        position={[0, H / 2, ROOM.backZ]}
+        material={m.plaster}
+        receiveShadow
+      >
+        <planeGeometry args={[W, H]} />
+      </mesh>
+      {/* walnut feature panel behind the screen */}
+      <mesh
+        position={[0, H / 2, ROOM.backZ + 0.02]}
+        material={m.walnutMatte}
+        receiveShadow
+      >
+        <boxGeometry args={[5.6, H, 0.04]} />
+      </mesh>
+      {/* vertical reveal joints on the feature panel */}
+      {Array.from({ length: 13 }, (_, i) => (
+        <mesh
+          key={i}
+          position={[-2.8 + (i + 0.5) * (5.6 / 13), H / 2, ROOM.backZ + 0.041]}
+          material={m.graphite}
+        >
+          <boxGeometry args={[0.012, H, 0.002]} />
+        </mesh>
+      ))}
+      {/* screen bezel; the live board is a DOM layer placed on the screen plane */}
+      <RoundedBox
+        args={[SCREEN.w + 0.1, SCREEN.h + 0.1, 0.06]}
+        radius={0.02}
+        smoothness={3}
+        position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.07]}
+        material={m.blackMetal}
+        castShadow
+      />
+      <mesh
+        position={[SCREEN.x, SCREEN.y, SCREEN.z + 0.012]}
+        material={m.wallScreen}
+      >
+        <planeGeometry args={[SCREEN.w, SCREEN.h]} />
+      </mesh>
+      {/* cove light under the screen washing the panel */}
+      <mesh
+        position={[0, SCREEN.y - SCREEN.h / 2 - 0.12, ROOM.backZ + 0.1]}
+        material={m.warmLight}
+      >
+        <boxGeometry args={[SCREEN.w * 0.9, 0.012, 0.01]} />
+      </mesh>
+      {/* low credenza */}
+      <RoundedBox
+        args={[3.8, 0.56, 0.42]}
+        radius={0.015}
+        smoothness={2}
+        position={[0, 0.28, ROOM.backZ + 0.25]}
+        material={m.walnut}
+        castShadow
+        receiveShadow
+      />
+      <mesh position={[0, 0.562, ROOM.backZ + 0.25]} material={m.lacquer}>
+        <boxGeometry args={[3.82, 0.008, 0.43]} />
+      </mesh>
+      <group position={[-1.45, 0.565, ROOM.backZ + 0.25]}>
+        <Vase color="#c9c1b6" height={0.34} />
+      </group>
+      <group position={[-1.15, 0.565, ROOM.backZ + 0.25]}>
+        <Vase color="#3a3633" height={0.22} />
+      </group>
+      <group position={[1.35, 0.565, ROOM.backZ + 0.26]}>
+        <Books count={7} seed={4} width={0.34} />
+      </group>
+      <Shelving x={-4.55} seed={1} />
+      <Shelving x={4.55} seed={2} />
+    </group>
+  );
+}
+
+/** Built-in walnut shelving with warm back-lit niches. */
+function Shelving({ x, seed }: { x: number; seed: number }) {
+  const m = materials();
+  const w = 2.5;
+  const shelves = [0.78, 1.42, 2.06, 2.7, 3.34];
+  const z = ROOM.backZ + 0.2;
+  return (
+    <group position={[x, 0, 0]}>
+      {/* cabinet base */}
+      <RoundedBox
+        args={[w, 0.72, 0.42]}
+        radius={0.012}
+        smoothness={2}
+        position={[0, 0.36, z]}
+        material={m.walnut}
+        castShadow
+        receiveShadow
+      />
+      {/* back panel (dark) and sides */}
+      <mesh position={[0, 2.2, ROOM.backZ + 0.02]} material={m.graphite}>
+        <boxGeometry args={[w, 3.0, 0.02]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh
+          key={s}
+          position={[s * (w / 2 - 0.02), 2.2, z - 0.02]}
+          material={m.walnutMatte}
+          castShadow
+        >
+          <boxGeometry args={[0.04, 3.0, 0.36]} />
+        </mesh>
+      ))}
+      {shelves.map((y, i) => (
+        <group key={y}>
+          <mesh
+            position={[0, y, z - 0.02]}
+            material={m.walnutMatte}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[w - 0.04, 0.035, 0.36]} />
+          </mesh>
+          {/* LED strip under each shelf, towards the back */}
+          {i < shelves.length - 1 && (
+            <mesh
+              position={[0, y + 0.64 - 0.025, ROOM.backZ + 0.06]}
+              material={m.warmLight}
+            >
+              <boxGeometry args={[w - 0.1, 0.006, 0.006]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      {/* contents */}
+      <group position={[-0.65, shelves[0] + 0.018, z - 0.03]}>
+        <Books count={10} seed={seed * 3} width={0.5} />
+      </group>
+      <group position={[0.55, shelves[0] + 0.018, z - 0.03]}>
+        <Vase color="#d9d2c6" height={0.3} />
+      </group>
+      <group position={[0.15, shelves[1] + 0.018, z - 0.03]}>
+        <SnakePlant
+          seed={seed * 5}
+          height={0.42}
+          potRadius={0.09}
+          pot="ceramicDark"
+        />
+      </group>
+      <group position={[-0.7, shelves[1] + 0.018, z - 0.03]}>
+        <Vase color="#3a3633" height={0.2} />
+      </group>
+      <group position={[0.35, shelves[2] + 0.018, z - 0.03]}>
+        <Books count={8} seed={seed * 7} width={0.42} />
+      </group>
+      <group position={[-0.6, shelves[2] + 0.018, z - 0.03]}>
+        <Vase color="#a68b6d" height={0.26} />
+      </group>
+      <group position={[-0.25, shelves[3] + 0.018, z - 0.03]}>
+        <SnakePlant seed={seed * 11} height={0.36} potRadius={0.08} />
+      </group>
+      <group position={[0.6, shelves[3] + 0.018, z - 0.03]}>
+        <Books count={6} seed={seed * 13} width={0.3} />
+      </group>
+    </group>
+  );
+}
+
+/** Floor-to-ceiling glazing on the left wall with the evening skyline. */
+function WindowWall() {
+  const m = materials();
+  const sky = useMemo(() => skylineTexture(), []);
+  const x = ROOM.minX;
+  const len = ROOM.frontZ - ROOM.backZ;
+  const mullions = Math.round(len / 1.45);
+  return (
+    <group>
+      <mesh
+        position={[x - 7, 3.2, (ROOM.backZ + ROOM.frontZ) / 2 - 2]}
+        rotation={[0, Math.PI / 2, 0]}
+      >
+        <planeGeometry args={[34, 17]} />
+        <meshBasicMaterial map={sky} toneMapped={false} color="#b9c0c8" />
+      </mesh>
+      {Array.from({ length: mullions + 1 }, (_, i) => (
+        <mesh
+          key={i}
+          position={[x, H / 2, ROOM.backZ + (i * len) / mullions]}
+          material={m.blackMetal}
+          castShadow
+        >
+          <boxGeometry args={[0.08, H, 0.06]} />
+        </mesh>
+      ))}
+      <mesh
+        position={[x, 0.06, (ROOM.backZ + ROOM.frontZ) / 2]}
+        material={m.blackMetal}
+      >
+        <boxGeometry args={[0.12, 0.12, len]} />
+      </mesh>
+      <mesh
+        position={[x, 3.55, (ROOM.backZ + ROOM.frontZ) / 2]}
+        material={m.blackMetal}
+      >
+        <boxGeometry args={[0.1, 0.05, len]} />
+      </mesh>
+      <mesh
+        position={[x + 0.01, H / 2, (ROOM.backZ + ROOM.frontZ) / 2]}
+        rotation={[0, Math.PI / 2, 0]}
+        material={m.glass}
+      >
+        <planeGeometry args={[len, H]} />
+      </mesh>
+    </group>
+  );
+}
+
+function RightWall() {
+  const m = materials();
+  const x = ROOM.maxX;
+  const len = ROOM.frontZ - ROOM.backZ;
+  const slats = useMemo(() => {
+    const n = 64;
+    const mesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.035, H, 0.045),
+      m.walnutMatte,
+      n,
+    );
+    for (let i = 0; i < n; i++)
+      mesh.setMatrixAt(
+        i,
+        new THREE.Matrix4().makeTranslation(
+          x - 0.04,
+          H / 2,
+          ROOM.backZ + 0.1 + i * 0.09,
+        ),
+      );
+    mesh.receiveShadow = true;
+    return mesh;
+  }, [m.walnutMatte, x]);
+  return (
+    <group>
+      <mesh
+        position={[x, H / 2, (ROOM.backZ + ROOM.frontZ) / 2]}
+        rotation={[0, -Math.PI / 2, 0]}
+        material={m.plaster}
+        receiveShadow
+      >
+        <planeGeometry args={[len, H]} />
+      </mesh>
+      <mesh
+        position={[x - 0.02, H / 2, ROOM.backZ + 0.1 + 32 * 0.09]}
+        material={m.graphite}
+      >
+        <boxGeometry args={[0.01, H, 64 * 0.09]} />
+      </mesh>
+      <primitive object={slats} />
+    </group>
+  );
+}
+
+function Ceiling() {
+  const m = materials();
+  const zMid = (ROOM.backZ + ROOM.frontZ) / 2;
+  const len = ROOM.frontZ - ROOM.backZ;
+  return (
+    <group>
+      <mesh
+        position={[0, H, zMid]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material={m.ceiling}
+      >
+        <planeGeometry args={[W, len]} />
+      </mesh>
+      {/* perimeter cove: a recessed slot with a light line */}
+      <mesh position={[0, H - 0.02, ROOM.backZ + 0.3]} material={m.warmLight}>
+        <boxGeometry args={[W - 0.6, 0.01, 0.02]} />
+      </mesh>
+      {[ROOM.minX + 0.3, ROOM.maxX - 0.3].map((x) => (
+        <mesh key={x} position={[x, H - 0.02, zMid]} material={m.warmLight}>
+          <boxGeometry args={[0.02, 0.01, len - 0.6]} />
+        </mesh>
+      ))}
+      {/* linear pendants over each row */}
+      {[-1.45, 1.95].map((z) => (
+        <group key={z} position={[0, 3.55, z]}>
+          <mesh material={m.blackMetal}>
+            <boxGeometry args={[9.6, 0.05, 0.07]} />
+          </mesh>
+          <mesh position={[0, -0.027, 0]} material={m.warmLight}>
+            <boxGeometry args={[9.5, 0.004, 0.045]} />
+          </mesh>
+          {[-4.4, 0, 4.4].map((x) => (
+            <mesh
+              key={x}
+              position={[x, (H - 3.55) / 2, 0]}
+              material={m.blackMetal}
+            >
+              <cylinderGeometry args={[0.003, 0.003, H - 3.55, 4]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Lounge corner by the window: sofa, coffee table, arc lamp. */
+function Lounge() {
+  const m = materials();
+  return (
+    <group position={[-6.05, 0, -2.85]} rotation={[0, 0.55, 0]}>
+      <mesh
+        position={[0, 0.006, 0.35]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={m.rug}
+        receiveShadow
+      >
+        <planeGeometry args={[2.9, 2.1]} />
+      </mesh>
+      <RoundedBox
+        args={[2.1, 0.38, 0.9]}
+        radius={0.08}
+        smoothness={4}
+        position={[0, 0.24, 0]}
+        material={m.fabricSofa}
+        castShadow
+        receiveShadow
+      />
+      <RoundedBox
+        args={[2.1, 0.42, 0.22]}
+        radius={0.09}
+        smoothness={4}
+        position={[0, 0.58, -0.36]}
+        material={m.fabricSofa}
+        castShadow
+      />
+      {[-1, 1].map((s) => (
+        <RoundedBox
+          key={s}
+          args={[0.22, 0.5, 0.9]}
+          radius={0.08}
+          smoothness={4}
+          position={[s * 1.0, 0.36, 0]}
+          material={m.fabricSofa}
+          castShadow
+        />
+      ))}
+      {[-0.45, 0.45].map((x) => (
+        <RoundedBox
+          key={x}
+          args={[0.85, 0.14, 0.62]}
+          radius={0.06}
+          smoothness={4}
+          position={[x, 0.48, 0.08]}
+          material={m.fabricSofa}
+          castShadow
+        />
+      ))}
+      <mesh
+        position={[0.2, 0.36, 1.05]}
+        material={m.walnut}
+        castShadow
+        receiveShadow
+      >
+        <cylinderGeometry args={[0.38, 0.38, 0.04, 40]} />
+      </mesh>
+      <mesh position={[0.2, 0.17, 1.05]} material={m.blackMetal}>
+        <cylinderGeometry args={[0.05, 0.12, 0.34, 20]} />
+      </mesh>
+      <group position={[0.05, 0.38, 1.0]}>
+        <Vase color="#c9c1b6" height={0.18} />
+      </group>
+      {/* arc lamp */}
+      <group position={[1.45, 0, -0.35]}>
+        <mesh position={[0, 0.02, 0]} material={m.blackMetal}>
+          <cylinderGeometry args={[0.16, 0.16, 0.04, 24]} />
+        </mesh>
+        <mesh position={[0, 0.95, 0]} material={m.bronze}>
+          <cylinderGeometry args={[0.012, 0.012, 1.9, 8]} />
+        </mesh>
+        <mesh
+          position={[-0.35, 1.9, 0.15]}
+          rotation={[0, 0.4, 1.2]}
+          material={m.bronze}
+        >
+          <cylinderGeometry args={[0.01, 0.01, 0.85, 8]} />
+        </mesh>
+        <mesh
+          position={[-0.72, 1.62, 0.3]}
+          material={m.ceramicLight}
+          castShadow
+        >
+          <sphereGeometry
+            args={[0.17, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2]}
+          />
+        </mesh>
+        <mesh
+          position={[-0.72, 1.6, 0.3]}
+          rotation={[Math.PI / 2, 0, 0]}
+          material={m.warmLight}
+        >
+          <circleGeometry args={[0.15, 24]} />
+        </mesh>
+        <pointLight
+          position={[-0.72, 1.45, 0.3]}
+          color="#ffb877"
+          intensity={2.2}
+          distance={4.5}
+          decay={2}
+        />
+      </group>
+    </group>
+  );
+}
+
+export function Room({ reflections }: { reflections: boolean }) {
+  return (
+    <group>
+      <Floor reflections={reflections} />
+      <BackWall />
+      <WindowWall />
+      <RightWall />
+      <Ceiling />
+      <Lounge />
+      <group position={[-7.0, 0, 0.6]}>
+        <Palm seed={3} height={2.3} potRadius={0.3} />
+      </group>
+      <group position={[6.85, 0, -3.65]}>
+        <LeafTree seed={8} height={2.4} potRadius={0.3} />
+      </group>
+      <group position={[7.0, 0, 3.4]}>
+        <Palm seed={12} height={2.1} potRadius={0.28} />
+      </group>
+      <group position={[-2.55, 0, -3.95]}>
+        <SnakePlant seed={21} height={1.05} potRadius={0.2} pot="ceramicDark" />
+      </group>
+      <group position={[2.55, 0, -3.95]}>
+        <SnakePlant seed={22} height={1.0} potRadius={0.2} pot="ceramicDark" />
+      </group>
+    </group>
+  );
+}

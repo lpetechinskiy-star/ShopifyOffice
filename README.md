@@ -6,6 +6,14 @@
 
 > **Статус: Этап 2 + Premium 2.5D Redesign.** Агенты выполняют реальные задачи через worker и локальную модель. Что работает, а что нет — в [docs/PROGRESS.md](docs/PROGRESS.md).
 
+## Скриншоты
+
+| Overview | Наведение на сотрудника |
+|---|---|
+| ![Overview](docs/screenshots/overview.webp) | ![Hover](docs/screenshots/overview-hover.webp) |
+| **Демо-режим (AI Office)** | **Мобильная версия** |
+| ![Demo](docs/screenshots/office-demo.webp) | ![Mobile](docs/screenshots/overview-mobile.webp) |
+
 ## Требования
 
 | Что | Зачем | Как установить |
@@ -115,7 +123,7 @@ ollama pull qwen2.5:3b
 prisma/              схема и миграции SQLite
 scripts/dev.mjs      запуск веб-интерфейса и worker вместе
 src/app/             страницы (App Router), server actions, API (/api/system/status, /api/office, /api/export/[type])
-src/components/      ui (shadcn/ui), layout, office (2.5D сцена), overview, agents, products, profit, reports, statistics, settings
+src/components/      ui (shadcn/ui), layout, office3d (3D-офис на React Three Fiber), motion, overview, agents, products, profit, reports, statistics, settings
 src/lib/             реестр агентов и промпты, загрузчики данных, домен (Zod), расчёты unit economics, CSV
 src/server/          очередь, агенты, Orchestrator, Ollama, исследования (robots, extract, browser, search), approvals, экспорт
 src/worker/          фоновый процесс: heartbeat, слоты, отмена, восстановление

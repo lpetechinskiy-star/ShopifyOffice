@@ -6,7 +6,7 @@ import { AGENTS } from "@/lib/agents/registry";
 import { getAgentsOverview } from "@/lib/data/agents";
 import type { AgentOverview } from "@/lib/data/types";
 import { PageHeader } from "@/components/layout/page-header";
-import { AgentAvatar } from "@/components/office/person";
+import { AgentPortrait } from "@/components/office3d/agent-portrait";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -19,7 +19,7 @@ function AgentCard({ def, overview }: { def: (typeof AGENTS)[number]; overview: 
       className="group flex flex-col rounded-xl border bg-card p-4 shadow-soft transition-shadow hover:shadow-lift focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
     >
       <div className="flex items-start gap-3">
-        <AgentAvatar appearance={def.appearance} className="size-11" />
+        <AgentPortrait id={def.id} className="size-11" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">{def.name}</span>

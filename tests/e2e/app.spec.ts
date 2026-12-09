@@ -32,6 +32,18 @@ test.describe("Shopify AI Command Center", () => {
     await expect(page.getByTestId("agent-stats")).toContainText("Всего задач");
   });
 
+  test("3D office renders with WebGL and keeps the live overlay on top", async ({ page }) => {
+    // headless Chromium has no GPU: force the WebGL path instead of the poster fallback
+    await page.goto("/office?office=low");
+    const office = page.locator("main").getByTestId("ai-office");
+    await expect(office).toHaveAttribute("data-render", "low");
+    await expect(office.locator("canvas")).toBeVisible({ timeout: 30_000 });
+    await expect(office.getByTestId("wall-screen")).toContainText("Активных задач нет");
+    await expect(office.getByTestId("workstation-market-analyst")).toHaveAttribute("data-activity", "idle");
+    await office.getByTestId("workstation-store-manager").click();
+    await expect(page).toHaveURL(/\/agents\/store-manager$/, { timeout: 15_000 });
+  });
+
   test("agent settings validate input and persist to SQLite", async ({ page }) => {
     await page.goto("/agents/market-analyst");
     const form = page.getByTestId("agent-settings-form");
