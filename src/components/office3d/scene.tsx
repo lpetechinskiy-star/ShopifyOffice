@@ -495,7 +495,11 @@ export default function OfficeCanvas({
       <TextureRedraw />
       <CameraRig ctl={ctl} reduced={reduced} view={view} />
       <Suspense fallback={null}>
-        <Room reflections={quality.reflections} reduced={reduced} />
+        <Room
+          reflections={quality.reflections}
+          reduced={reduced}
+          lowDetail={quality.tier === "low"}
+        />
         <FirstFrame onFrame={() => setPeople((n) => Math.max(n, 1))} />
         <Lighting shadows={quality.shadows} />
         {quality.shadows && <ShadowCadence />}

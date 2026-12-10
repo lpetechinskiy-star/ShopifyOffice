@@ -10,17 +10,18 @@ import { SUN_POSITION } from "@/components/office3d/atmosphere";
 RectAreaLightUniformsLib.init();
 
 /**
- * Architectural lighting at sunset: a low orange-pink sun through the
- * glazing casts the long soft shadows, the dusk sky fills from the window
- * side, the pendants, downlights and shelf glow hold the room (their visible
- * pools are decals, see fixtures.tsx), and the Command
- * Board adds a faint cool wash. Reflections come from a small baked
- * environment of light panels.
+ * Architectural lighting at blue hour over Dubai, matched to the photo in the
+ * window: the last low peach light through the glazing casts the long soft
+ * shadows, the teal dusk sky fills from the window side, the pendants,
+ * downlights and shelf glow hold the room warm (their visible pools are
+ * decals, see fixtures.tsx), and the Command Board adds a faint cool wash.
+ * Reflections come from a small baked environment of light panels; the
+ * window panel carries the sky's teal, so the glass and the floor pick it up.
  */
 export function Lighting({ shadows }: { shadows: boolean }) {
   return (
     <>
-      <hemisphereLight args={["#b3adcc", "#4a3a2e", 0.68]} />
+      <hemisphereLight args={["#aab7c2", "#4a3a2e", 0.68]} />
       {/* what the pendants and downlights over the two rows add up to */}
       {[-1.45, 1.95].map((z) => (
         <rectAreaLight
@@ -33,11 +34,12 @@ export function Lighting({ shadows }: { shadows: boolean }) {
           intensity={6.6}
         />
       ))}
-      {/* low sunset sun through the glazing: the shadow caster */}
+      {/* last low light through the glazing, the peach of the lit facades:
+          the shadow caster */}
       <directionalLight
         position={SUN_POSITION}
-        intensity={3.8}
-        color="#ffa772"
+        intensity={3.4}
+        color="#f9a77c"
         castShadow={shadows}
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -50,14 +52,14 @@ export function Lighting({ shadows }: { shadows: boolean }) {
         shadow-camera-near={1}
         shadow-camera-far={30}
       />
-      {/* dusk sky through the glazing: pink near the sun, lavender above */}
+      {/* blue-hour sky through the glazing, the teal of the photo */}
       <rectAreaLight
         position={[ROOM.minX + 0.15, 1.9, 1.5]}
         rotation={[0, -Math.PI / 2, 0]}
         width={12}
         height={3.4}
-        color="#e8a3a0"
-        intensity={2.2}
+        color="#97b9c2"
+        intensity={2.6}
       />
       {/* warm fill from the front (implied ceiling downlights behind the camera) */}
       <spotLight
@@ -110,7 +112,7 @@ export function Lighting({ shadows }: { shadows: boolean }) {
         <Lightformer
           form="rect"
           intensity={1.5}
-          color="#f2b49a"
+          color="#a3c1c8"
           position={[-8, 2, 2]}
           rotation-y={Math.PI / 2}
           scale={[16, 4, 1]}

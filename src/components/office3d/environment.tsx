@@ -322,12 +322,12 @@ function Shelving({ x, seed }: { x: number; seed: number }) {
  * photograph (`CityView`); the glass carries a faint reflection of the room's
  * lights, and the frame is slim and low-contrast so the view reads first.
  */
-function WindowWall() {
+function WindowWall({ lowDetail }: { lowDetail: boolean }) {
   const m = materials();
   const glass = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: "#b8c4cc",
+        color: "#a7c0c7",
         roughness: 0.04,
         metalness: 0,
         envMapIntensity: 3.2,
@@ -344,7 +344,7 @@ function WindowWall() {
   return (
     <group>
       <Suspense fallback={null}>
-        <CityView />
+        <CityView low={lowDetail} />
       </Suspense>
       {Array.from({ length: mullions + 1 }, (_, i) => (
         <mesh
@@ -592,15 +592,18 @@ const SIGN_POSITION: [number, number, number] = [-6.7, 2.78, ROOM.backZ + 0.07];
 export function Room({
   reflections,
   reduced = false,
+  lowDetail = false,
 }: {
   reflections: boolean;
   reduced?: boolean;
+  /** Low quality tier: the lighter city photo. */
+  lowDetail?: boolean;
 }) {
   return (
     <group>
       <Floor reflections={reflections} />
       <BackWall />
-      <WindowWall />
+      <WindowWall lowDetail={lowDetail} />
       <RightWall />
       <Ceiling />
       <Lounge />

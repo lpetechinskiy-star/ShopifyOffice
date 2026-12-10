@@ -6,30 +6,35 @@ import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 
 /**
- * The city seen through the glazing: a real photograph (Poly Haven
- * "Joburg Central Sunset", CC0), pre-projected onto a cylinder so its
- * verticals stay straight. It hangs ~30 m out, so the window frame and the
- * city shift against each other as the camera moves: real parallax, no
- * tricks. Glints in the facades below the horizon shimmer slowly.
+ * The city seen through the glazing: Downtown Dubai at blue hour, a real
+ * photograph ("Burj Khalifa skyline in Dubai" by Ahmed Aldaie, Unsplash
+ * License), re-projected onto a cylinder so its verticals stay straight
+ * (`scripts/bake-city-view.mjs`). It hangs ~30 m out, so the window frame
+ * and the city shift against each other as the camera moves: real parallax.
+ * The Burj Khalifa stands in the left third of the glass, the horizon lies
+ * low, level with the seated people's heads in the overview, as from an
+ * office high up. Only the windows that are really lit in the photo
+ * twinkle: a brightness mask baked from it.
  */
-export const CITY_PHOTO = "/office/city-sunset.jpg";
+export const CITY_PHOTO = "/office/dubai.jpg";
+/** Half the pixels (and a quarter of the memory) for the low tier. */
+export const CITY_PHOTO_LOW = "/office/dubai-2k.jpg";
+const CITY_LIGHTS = "/office/dubai-lights.webp";
 
-/** Photo geometry, fixed by `public/office/city-sunset.jpg` itself. */
+/** Photo geometry, fixed by the bake (printed by the bake script). */
 const PHOTO = {
   /** Horizontal coverage of the image, degrees of panorama. */
-  span: 157.5,
+  span: 24.555,
   /** tan(top elevation) and tan(bottom elevation) of the image. */
-  tanTop: Math.tan(THREE.MathUtils.degToRad(38)),
-  tanBottom: Math.tan(THREE.MathUtils.degToRad(-32)),
-  /** Horizon, as a fraction of the image height from the top. */
-  horizon: 0.5556,
+  tanTop: 0.235,
+  tanBottom: -0.19,
 };
 
 const RADIUS = 32;
-/** Where the photographed horizon sits in the room (m): a little below eye level. */
-const HORIZON_Y = 1.0;
-/** Middle of the frame faces this way: angle from −z towards −x, degrees. */
-const CENTRE_ANGLE = 53.75;
+/** Height of the photographed horizon on the cylinder (m): low, high floor. */
+const HORIZON_Y = -2.2;
+/** The tower faces this way: angle from −z towards −x, degrees. */
+const CENTRE_ANGLE = 41.6;
 const CENTRE = new THREE.Vector3(0, 0, 3.5);
 
 const vertex = /* glsl */ `
@@ -42,10 +47,9 @@ const vertex = /* glsl */ `
 
 const fragment = /* glsl */ `
   uniform sampler2D uMap;
+  uniform sampler2D uLights;
   uniform float uTime;
   uniform float uGain;
-  uniform float uHorizon;
-  uniform vec2 uTexel;
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -57,22 +61,19 @@ const fragment = /* glsl */ `
     vec2 uv = vec2(1.0 - vUv.x, vUv.y);
     vec3 col = texture2D(uMap, uv).rgb;
 
-    // slow shimmer on the bright specks in the facades (below the horizon)
-    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    vec3 around = texture2D(uMap, uv + vec2(uTexel.x * 6.0, 0.0)).rgb
-      + texture2D(uMap, uv - vec2(uTexel.x * 6.0, 0.0)).rgb;
-    float local = dot(around * 0.5, vec3(0.2126, 0.7152, 0.0722));
-    float speck = smoothstep(0.04, 0.12, lum - local)
-      * step(vUv.y, 1.0 - uHorizon - 0.01);
-    vec2 cell = floor(uv / (uTexel * 5.0));
+    // lit windows (mask baked from the photo): most breathe gently, a few
+    // flick off and back now and then, like offices and flats at dusk
+    float lit = texture2D(uLights, uv).r;
+    vec2 cell = floor(uv * vec2(900.0, 890.0));
     float h = hash(cell);
-    float twinkle = 0.5 + 0.5 * sin(uTime * (0.35 + h * 0.6) + h * 6.2831);
-    col *= 1.0 + speck * (twinkle * 0.9 - 0.25);
+    float breathe = 0.9 + 0.1 * sin(uTime * (0.3 + h * 0.8) + h * 6.2831);
+    float blink = step(0.93, h)
+      * smoothstep(0.96, 1.0, sin(uTime * (0.05 + h * 0.07) + h * 40.0));
+    col *= 1.0 + lit * (0.18 + (breathe - 1.0) - blink * 0.85);
 
-    // the scene's AgX grade flattens colour: give the sunset back a little
+    // the scene's AgX grade flattens colour: give the blue hour back a little
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = max(mix(vec3(l), col, 1.3), 0.0);
-    col *= mix(vec3(1.0), vec3(1.08, 1.0, 0.92), smoothstep(0.3, 0.6, vUv.y));
+    col = max(mix(vec3(l), col, 1.15), 0.0);
 
     gl_FragColor = vec4(col * uGain, 1.0);
     #include <tonemapping_fragment>
@@ -80,21 +81,23 @@ const fragment = /* glsl */ `
   }
 `;
 
-export function CityView() {
-  const map = useTexture(CITY_PHOTO, (t) => {
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-  });
+export function CityView({ low = false }: { low?: boolean }) {
+  const [map, lights] = useTexture(
+    [low ? CITY_PHOTO_LOW : CITY_PHOTO, CITY_LIGHTS],
+    ([photo, mask]) => {
+      photo.colorSpace = THREE.SRGBColorSpace;
+      photo.anisotropy = 4;
+      mask.colorSpace = THREE.NoColorSpace;
+    },
+  );
   const mesh = useRef<THREE.Mesh>(null);
   const material = useMemo(() => {
-    const img = map.image as { width: number; height: number };
     return new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: map },
+        uLights: { value: lights },
         uTime: { value: 0 },
         uGain: { value: 1.1 },
-        uHorizon: { value: PHOTO.horizon },
-        uTexel: { value: new THREE.Vector2(1 / img.width, 1 / img.height) },
       },
       vertexShader: vertex,
       fragmentShader: fragment,
@@ -103,7 +106,7 @@ export function CityView() {
       toneMapped: true,
       fog: false,
     });
-  }, [map]);
+  }, [map, lights]);
 
   const geometry = useMemo(() => {
     const span = THREE.MathUtils.degToRad(PHOTO.span);
@@ -128,8 +131,7 @@ export function CityView() {
     if (m) m.uniforms.uTime.value = state.clock.elapsedTime;
   });
 
-  const centreY =
-    HORIZON_Y + (RADIUS * (PHOTO.tanTop + PHOTO.tanBottom)) / 2;
+  const centreY = HORIZON_Y + (RADIUS * (PHOTO.tanTop + PHOTO.tanBottom)) / 2;
   return (
     <mesh
       ref={mesh}
