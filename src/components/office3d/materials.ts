@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { noiseTexture, walnutTexture } from "@/components/office3d/textures";
+import { pbr } from "@/components/office3d/pbr";
 
 /**
  * Shared PBR materials. Created once per page and reused by every mesh so
@@ -8,20 +8,37 @@ import { noiseTexture, walnutTexture } from "@/components/office3d/textures";
 let shared: ReturnType<typeof create> | null = null;
 
 function create() {
-  const walnut = walnutTexture();
-  const plaster = noiseTexture(5, "#8a8580", 18);
+  const walnut = pbr("walnut", [1.6, 1]);
   return {
     walnut: new THREE.MeshPhysicalMaterial({
-      map: walnut,
-      color: "#c9b4a0",
-      roughness: 0.42,
+      ...walnut,
+      color: "#8f6e5a",
+      roughness: 0.9,
+      aoMapIntensity: 0.6,
       clearcoat: 0.35,
       clearcoatRoughness: 0.35,
     }),
     walnutMatte: new THREE.MeshStandardMaterial({
-      map: walnut,
-      color: "#a8927e",
-      roughness: 0.7,
+      ...walnut,
+      color: "#7d604f",
+      roughness: 1,
+      aoMapIntensity: 0.6,
+    }),
+    /** Honed beige marble for the credenza top (3.8 × 0.43 m face). */
+    marbleSlab: new THREE.MeshPhysicalMaterial({
+      ...pbr("marble", [2.6, 0.3]),
+      color: "#e6ddd2",
+      roughness: 0.75,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.18,
+    }),
+    /** The same stone on round table tops (≈0.8 m across). */
+    marbleRound: new THREE.MeshPhysicalMaterial({
+      ...pbr("marble", [0.55, 0.55]),
+      color: "#e6ddd2",
+      roughness: 0.75,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.18,
     }),
     lacquer: new THREE.MeshPhysicalMaterial({
       color: "#1f1d1c",
@@ -33,10 +50,12 @@ function create() {
       color: "#2b2927",
       roughness: 0.72,
     }),
+    /** Walls: dark vertical timber slats (≈1.4 m per tile). */
     plaster: new THREE.MeshStandardMaterial({
-      color: "#3a3633",
-      map: plaster,
-      roughness: 0.92,
+      ...pbr("wall-slats", [11, 3]),
+      color: "#a7978a",
+      roughness: 1,
+      aoMapIntensity: 0.8,
     }),
     ceiling: new THREE.MeshStandardMaterial({
       color: "#1f1d1b",
@@ -83,9 +102,9 @@ function create() {
     }),
     // deep olive bouclé: a cool accent against the walnut
     fabricSofa: new THREE.MeshPhysicalMaterial({
-      color: "#4f5a48",
-      map: noiseTexture(29, "#9a9a9a", 34),
-      roughness: 0.95,
+      ...pbr("wool", [2.5, 2.5]),
+      color: "#7f8f74",
+      roughness: 1,
       sheen: 1,
       sheenColor: new THREE.Color("#a7b89a"),
       sheenRoughness: 0.6,
@@ -111,22 +130,6 @@ function create() {
       roughness: 0.38,
       clearcoat: 0.4,
     }),
-    ceramicDark: new THREE.MeshPhysicalMaterial({
-      color: "#2e2c2a",
-      roughness: 0.45,
-      clearcoat: 0.3,
-    }),
-    terracotta: new THREE.MeshStandardMaterial({
-      color: "#8a5a43",
-      roughness: 0.85,
-    }),
-    soil: new THREE.MeshStandardMaterial({ color: "#2a1f18", roughness: 1 }),
-    leaf: new THREE.MeshStandardMaterial({
-      color: "#ffffff",
-      roughness: 0.55,
-      side: THREE.DoubleSide,
-    }),
-    stem: new THREE.MeshStandardMaterial({ color: "#3d4a2c", roughness: 0.7 }),
     paper: new THREE.MeshStandardMaterial({
       color: "#e8e2d6",
       roughness: 0.85,
@@ -153,8 +156,8 @@ function create() {
     }),
     wallScreen: new THREE.MeshBasicMaterial({ color: "#0b1110" }),
     rug: new THREE.MeshStandardMaterial({
-      color: "#2f4a4a",
-      map: noiseTexture(17, "#7a7068", 30),
+      ...pbr("carpet", [3, 2.2]),
+      color: "#5d8b88",
       roughness: 1,
     }),
     warmLight: new THREE.MeshBasicMaterial({

@@ -5,10 +5,15 @@ import * as THREE from "three";
 import { MeshReflectorMaterial, RoundedBox } from "@react-three/drei";
 import { ROOM } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
-import { floorTexture } from "@/components/office3d/textures";
+import { pbr } from "@/components/office3d/pbr";
 import { CityView } from "@/components/office3d/window-view";
-import { Books, Vase } from "@/components/office3d/furniture";
-import { LeafTree, Palm, SnakePlant } from "@/components/office3d/plants";
+import { Books } from "@/components/office3d/furniture";
+import { DESK, STATIONS } from "@/components/office3d/layout";
+import {
+  InstancedModel,
+  Model,
+  type Placement,
+} from "@/components/office3d/models";
 
 const W = ROOM.maxX - ROOM.minX;
 const H = ROOM.height;
@@ -51,12 +56,11 @@ function screenGlow() {
 }
 
 export function Floor({ reflections }: { reflections: boolean }) {
-  const map = useMemo(() => {
-    const t = floorTexture().clone();
-    t.repeat.set(W / 2.4, (ROOM.frontZ - ROOM.backZ) / 2.4);
-    t.needsUpdate = true;
-    return t;
-  }, []);
+  // herringbone oak, one tile ≈ 2 m
+  const tex = useMemo(
+    () => pbr("parquet", [W / 2, (ROOM.frontZ - ROOM.backZ) / 2]),
+    [],
+  );
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
@@ -66,26 +70,28 @@ export function Floor({ reflections }: { reflections: boolean }) {
       <planeGeometry args={[W, ROOM.frontZ - ROOM.backZ]} />
       {reflections ? (
         <MeshReflectorMaterial
-          map={map}
-          color="#34322f"
-          roughness={0.34}
-          metalness={0.25}
-          blur={[420, 120]}
+          {...tex}
+          color="#705b4d"
+          roughness={1}
+          metalness={0}
+          aoMapIntensity={0.5}
+          blur={[520, 160]}
           resolution={768}
           mixBlur={1}
-          mixStrength={2.6}
+          mixStrength={0.6}
           mixContrast={1.05}
           depthScale={0.9}
           minDepthThreshold={0.35}
           maxDepthThreshold={1.3}
-          mirror={0.45}
+          mirror={0.25}
         />
       ) : (
         <meshStandardMaterial
-          map={map}
-          color="#3a3633"
-          roughness={0.45}
-          metalness={0.2}
+          {...tex}
+          color="#705b4d"
+          roughness={1}
+          metalness={0}
+          aoMapIntensity={0.5}
         />
       )}
     </mesh>
@@ -131,7 +137,10 @@ function BackWall() {
       </mesh>
       {/* a slim TV: dark titanium bezel round a body set back from the wall;
           the live board is a DOM layer placed on the screen plane */}
-      <mesh position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.06]} material={m.blackMetal}>
+      <mesh
+        position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.06]}
+        material={m.blackMetal}
+      >
         <boxGeometry args={[SCREEN.w - 0.4, SCREEN.h - 0.3, 0.03]} />
       </mesh>
       <RoundedBox
@@ -165,18 +174,30 @@ function BackWall() {
         castShadow
         receiveShadow
       />
-      <mesh position={[0, 0.562, ROOM.backZ + 0.25]} material={m.lacquer}>
-        <boxGeometry args={[3.82, 0.008, 0.43]} />
+      <mesh
+        position={[0, 0.57, ROOM.backZ + 0.25]}
+        material={m.marbleSlab}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[3.84, 0.024, 0.44]} />
       </mesh>
-      <group position={[-1.45, 0.565, ROOM.backZ + 0.25]}>
-        <Vase color="#c9c1b6" height={0.34} />
-      </group>
-      <group position={[-1.15, 0.565, ROOM.backZ + 0.25]}>
-        <Vase color="#3a3633" height={0.22} />
-      </group>
-      <group position={[1.35, 0.565, ROOM.backZ + 0.26]}>
-        <Books count={7} seed={4} width={0.34} />
-      </group>
+      <Model
+        name="vaseBottle"
+        position={[-1.45, 0.582, ROOM.backZ + 0.25]}
+        scale={0.85}
+      />
+      <Model
+        name="vaseJug"
+        position={[-1.12, 0.582, ROOM.backZ + 0.25]}
+        rotation={[0, 2.2, 0]}
+        scale={0.65}
+      />
+      <Model
+        name="books"
+        position={[1.3, 0.582, ROOM.backZ + 0.25]}
+        scale={0.7}
+      />
       <Shelving x={-4.55} seed={1} />
       <Shelving x={4.55} seed={2} />
     </group>
@@ -240,29 +261,39 @@ function Shelving({ x, seed }: { x: number; seed: number }) {
       <group position={[-0.65, shelves[0] + 0.018, z - 0.03]}>
         <Books count={10} seed={seed * 3} width={0.5} />
       </group>
-      <group position={[0.55, shelves[0] + 0.018, z - 0.03]}>
-        <Vase color="#d9d2c6" height={0.3} />
-      </group>
-      <group position={[0.15, shelves[1] + 0.018, z - 0.03]}>
-        <SnakePlant
-          seed={seed * 5}
-          height={0.42}
-          potRadius={0.09}
-          pot="ceramicDark"
-        />
-      </group>
-      <group position={[-0.7, shelves[1] + 0.018, z - 0.03]}>
-        <Vase color="#3a3633" height={0.2} />
-      </group>
-      <group position={[0.35, shelves[2] + 0.018, z - 0.03]}>
-        <Books count={8} seed={seed * 7} width={0.42} />
-      </group>
-      <group position={[-0.6, shelves[2] + 0.018, z - 0.03]}>
-        <Vase color="#a68b6d" height={0.26} />
-      </group>
-      <group position={[-0.25, shelves[3] + 0.018, z - 0.03]}>
-        <SnakePlant seed={seed * 11} height={0.36} potRadius={0.08} />
-      </group>
+      <Model
+        name="vaseUrn"
+        position={[0.55, shelves[0] + 0.018, z - 0.03]}
+        scale={0.9}
+      />
+      <Model
+        name="succulent"
+        position={[0.15, shelves[1] + 0.018, z - 0.03]}
+        rotation={[0, seed, 0]}
+        scale={1.4}
+      />
+      <Model
+        name="vaseJug"
+        position={[-0.7, shelves[1] + 0.018, z - 0.03]}
+        rotation={[0, seed * 2, 0]}
+        scale={0.6}
+      />
+      <Model
+        name="books"
+        position={[0.35, shelves[2] + 0.018, z - 0.05]}
+        scale={0.76}
+      />
+      <Model
+        name="vaseBottle"
+        position={[-0.6, shelves[2] + 0.018, z - 0.03]}
+        scale={0.65}
+      />
+      <Model
+        name="succulent"
+        position={[-0.25, shelves[3] + 0.018, z - 0.03]}
+        rotation={[0, seed * 3, 0]}
+        scale={1.2}
+      />
       <group position={[0.6, shelves[3] + 0.018, z - 0.03]}>
         <Books count={6} seed={seed * 13} width={0.3} />
       </group>
@@ -474,7 +505,7 @@ function Lounge() {
       ))}
       <mesh
         position={[0.2, 0.36, 1.05]}
-        material={m.walnut}
+        material={m.marbleRound}
         castShadow
         receiveShadow
       >
@@ -483,9 +514,20 @@ function Lounge() {
       <mesh position={[0.2, 0.17, 1.05]} material={m.blackMetal}>
         <cylinderGeometry args={[0.05, 0.12, 0.34, 20]} />
       </mesh>
-      <group position={[0.05, 0.38, 1.0]}>
-        <Vase color="#c9c1b6" height={0.18} />
-      </group>
+      <Model name="vaseUrn" position={[0.05, 0.38, 1.0]} scale={0.6} />
+      {/* mid-century lounge chair turned towards the sofa */}
+      <Model
+        name="loungeChair"
+        position={[-0.75, 0, 1.85]}
+        rotation={[0, 2.27, 0]}
+      />
+      <Model
+        name="sideTable"
+        position={[-1.5, 0, 0.05]}
+        rotation={[0, 0.1, 0]}
+        scale={0.9}
+      />
+      <Model name="vaseBottle" position={[-1.5, 0.5, 0.05]} scale={0.55} />
       {/* arc lamp */}
       <group position={[1.45, 0, -0.35]}>
         <mesh position={[0, 0.02, 0]} material={m.blackMetal}>
@@ -529,6 +571,28 @@ function Lounge() {
   );
 }
 
+const TALL_PLANTS: Placement[] = [
+  { position: [-7.0, 0, 0.6], rotationY: 0.4, scale: 1.45 },
+  { position: [6.85, 0, -3.65], rotationY: 2.1, scale: 1.55 },
+  { position: [7.0, 0, 3.4], rotationY: 4.0, scale: 1.35 },
+];
+const LEAFY_PLANTS: Placement[] = [
+  { position: [-2.55, 0, -3.95], rotationY: 0.3, scale: 1.25 },
+  { position: [2.55, 0, -3.95], rotationY: 2.6, scale: 1.2 },
+];
+/** One succulent on each desk, left of the laptop (station space → world). */
+const DESK_SUCCULENTS: Placement[] = STATIONS.map((st, i) => {
+  const local = new THREE.Vector3(-0.3, DESK.height, 0.2).applyAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    st.rotY,
+  );
+  return {
+    position: [st.x + local.x, local.y, st.z + local.z],
+    rotationY: i * 1.7,
+    scale: 0.85,
+  };
+});
+
 export function Room({ reflections }: { reflections: boolean }) {
   return (
     <group>
@@ -538,21 +602,9 @@ export function Room({ reflections }: { reflections: boolean }) {
       <RightWall />
       <Ceiling />
       <Lounge />
-      <group position={[-7.0, 0, 0.6]}>
-        <Palm seed={3} height={2.3} potRadius={0.3} />
-      </group>
-      <group position={[6.85, 0, -3.65]}>
-        <LeafTree seed={8} height={2.4} potRadius={0.3} />
-      </group>
-      <group position={[7.0, 0, 3.4]}>
-        <Palm seed={12} height={2.1} potRadius={0.28} />
-      </group>
-      <group position={[-2.55, 0, -3.95]}>
-        <SnakePlant seed={21} height={1.05} potRadius={0.2} pot="ceramicDark" />
-      </group>
-      <group position={[2.55, 0, -3.95]}>
-        <SnakePlant seed={22} height={1.0} potRadius={0.2} pot="ceramicDark" />
-      </group>
+      <InstancedModel name="plantTall" placements={TALL_PLANTS} />
+      <InstancedModel name="plantLeafy" placements={LEAFY_PLANTS} />
+      <InstancedModel name="succulent" placements={DESK_SUCCULENTS} />
     </group>
   );
 }

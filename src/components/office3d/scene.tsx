@@ -29,6 +29,7 @@ import {
   focusFraming,
   type StationLayout,
 } from "@/components/office3d/layout";
+import { onTextureLoaded } from "@/components/office3d/pbr";
 import { Room } from "@/components/office3d/environment";
 import { Lighting } from "@/components/office3d/lighting";
 import { SunBeam, WallClock } from "@/components/office3d/atmosphere";
@@ -356,6 +357,13 @@ function Ticker({ fps, active }: { fps: number; active: boolean }) {
   return null;
 }
 
+/** Redraw when a PBR texture arrives (the canvas only renders on demand). */
+function TextureRedraw() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => onTextureLoaded(() => invalidate()), [invalidate]);
+  return null;
+}
+
 function Effects() {
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
@@ -374,7 +382,7 @@ function Effects() {
         radius={0.7}
       />
       <ToneMapping mode={ToneMappingMode.AGX} />
-      <Vignette offset={0.28} darkness={0.55} />
+      <Vignette offset={0.32} darkness={0.38} />
       <SMAA />
     </EffectComposer>
   );
@@ -443,6 +451,7 @@ export default function OfficeCanvas({
         />
       )}
       {quality.fps > 0 && <Ticker fps={reduced ? 6 : quality.fps} active={active} />}
+      <TextureRedraw />
       <CameraRig ctl={ctl} reduced={reduced} view={view} />
       <Suspense fallback={null}>
         <Room reflections={quality.reflections} />

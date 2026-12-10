@@ -6,7 +6,6 @@ import { RoundedBox } from "@react-three/drei";
 import { DESK } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { BOOK_COLORS, rng } from "@/components/office3d/textures";
-import { Succulent } from "@/components/office3d/plants";
 
 /**
  * Workstation furniture. The desk faces the camera: its front panel carries
@@ -454,37 +453,6 @@ export function Books({
     return mesh;
   }, [count, seed, width]);
   return <primitive object={inst} />;
-}
-
-export function Vase({
-  color = "#d9d2c6",
-  height = 0.28,
-}: {
-  color?: string;
-  height?: number;
-}) {
-  const geo = useMemo(() => {
-    const pts = [
-      new THREE.Vector2(0, 0),
-      new THREE.Vector2(0.05, 0),
-      new THREE.Vector2(0.075, height * 0.35),
-      new THREE.Vector2(0.05, height * 0.8),
-      new THREE.Vector2(0.03, height * 0.92),
-      new THREE.Vector2(0.036, height),
-      new THREE.Vector2(0.03, height * 0.99),
-    ];
-    return new THREE.LatheGeometry(pts, 32);
-  }, [height]);
-  const mat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, clearcoat: 0.4 }),
-    [color],
-  );
-  return <mesh geometry={geo} material={mat} castShadow />;
-}
-
-export function DeskSucculent() {
-  return <Succulent />;
 }
 
 /* ── Personal desk items ─────────────────────────────────────────────── */

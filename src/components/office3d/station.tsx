@@ -22,7 +22,6 @@ import {
   ShoppingBag,
   StickyNotes,
 } from "@/components/office3d/furniture";
-import { Succulent } from "@/components/office3d/plants";
 import { DeskLamp } from "@/components/office3d/atmosphere";
 import { createScreen, type ScreenCanvas } from "@/components/office3d/screens";
 
@@ -163,9 +162,7 @@ export function Station({
         <group position={[-0.8, 0, -0.26]}>
           <DeskLamp />
         </group>
-        <group position={[-0.3, 0, 0.3]}>
-          <Succulent seed={layout.x * 10 + layout.z} />
-        </group>
+        {/* the desk succulent is drawn with every other one, instanced (Room) */}
         {/* a second screen turned towards the room, with the agent's work on it */}
         <group position={[0.62, 0, -0.1]} rotation={[0, -0.95, 0]}>
           <Monitor screenMaterial={mats.monitor} />
