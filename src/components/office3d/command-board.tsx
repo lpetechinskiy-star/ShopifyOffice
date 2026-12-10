@@ -193,9 +193,8 @@ export function CommandBoard({
 
         {/* running tasks */}
         <div className="mt-[9px] min-h-0 flex-1">
-          <div className="mb-[4px] flex items-center leading-none justify-between text-[7.5px] font-medium tracking-[0.07em] text-[#e9e4dc]/50 uppercase">
-            <span>Сейчас выполняется</span>
-            {more > 0 && <span className="tracking-normal normal-case">ещё {more}</span>}
+          <div className="mb-[4px] text-[7.5px] leading-none font-medium tracking-[0.07em] text-[#e9e4dc]/50 uppercase">
+            Сейчас выполняется
           </div>
           <AnimatePresence initial={false} mode="popLayout">
             {tasks.map((t) => {
@@ -208,7 +207,7 @@ export function CommandBoard({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.35, ease: ease.out }}
-                  className="grid h-[16px] grid-cols-[58px_minmax(0,1fr)_64px_24px] items-center gap-[8px]"
+                  className="grid h-[16px] grid-cols-[58px_minmax(0,1fr)] items-center gap-[8px]"
                 >
                   <span className="flex min-w-0 items-center gap-[5px]">
                     <span
@@ -219,22 +218,31 @@ export function CommandBoard({
                       {t.agentName ?? "Координатор"}
                     </span>
                   </span>
-                  <span className="truncate text-[9.5px] text-[#e9e4dc]/80">{t.title}</span>
-                  <span className="h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
-                    <motion.span
-                      className="block h-full rounded-full bg-status-working"
-                      initial={false}
-                      animate={{ width: `${t.progress}%` }}
-                      transition={{ duration: 0.8, ease: ease.out }}
-                    />
-                  </span>
-                  <span className="text-right font-mono text-[8.5px] text-[#e9e4dc]/55 tabular-nums">
-                    {t.progress}%
+                  {/* the bar follows the title directly, no gap across the board */}
+                  <span className="flex min-w-0 items-center gap-[7px]">
+                    <span className="min-w-0 truncate text-[9.5px] text-[#e9e4dc]/80">{t.title}</span>
+                    <span className="h-[2px] w-[52px] shrink-0 overflow-hidden rounded-full bg-white/[0.08]">
+                      <motion.span
+                        className="block h-full rounded-full bg-status-working"
+                        initial={false}
+                        animate={{ width: `${t.progress}%` }}
+                        transition={{ duration: 0.8, ease: ease.out }}
+                      />
+                    </span>
+                    <span className="shrink-0 font-mono text-[8.5px] text-[#e9e4dc]/55 tabular-nums">
+                      {t.progress}%
+                    </span>
                   </span>
                 </motion.div>
               );
             })}
           </AnimatePresence>
+          {more > 0 && (
+            <div className="grid h-[14px] grid-cols-[58px_minmax(0,1fr)] items-center gap-[8px] text-[8.5px] text-[#e9e4dc]/50">
+              <span />
+              <span>ещё {more}</span>
+            </div>
+          )}
           {tasks.length === 0 && (
             <p className="text-[9.5px] leading-snug text-[#e9e4dc]/55">
               Активных задач нет — агенты ждут заданий.
