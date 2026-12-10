@@ -64,7 +64,9 @@ function RoleProps({ id, active }: { id: AgentId; active: boolean }) {
     case "ad-strategist":
       return (
         <>
-          <group position={[0.3, 0, 0.25]} rotation={[0, -0.5, 0]}>
+          {/* back-left corner, turned to her: from the room camera it sits
+              beside her face instead of in front of it */}
+          <group position={[-0.42, 0, -0.3]} rotation={[0, 0.6, 0]}>
             <RingLight active={active} />
           </group>
           <group position={[-0.5, 0.015, 0.12]} rotation={[0, 0.3, 0]}>
