@@ -43,12 +43,12 @@ export function Floor({ reflections }: { reflections: boolean }) {
           blur={[420, 120]}
           resolution={768}
           mixBlur={1}
-          mixStrength={4}
+          mixStrength={2.6}
           mixContrast={1.05}
           depthScale={0.9}
           minDepthThreshold={0.35}
           maxDepthThreshold={1.3}
-          mirror={0.6}
+          mirror={0.45}
         />
       ) : (
         <meshStandardMaterial

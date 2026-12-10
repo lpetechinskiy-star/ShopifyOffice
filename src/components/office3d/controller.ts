@@ -75,7 +75,8 @@ export const QUALITY: Record<QualityTier, SceneQuality> = {
     effects: true,
     shadows: true,
     reflections: true,
-    fps: 30,
+    // smooth motion on a capable GPU; PerformanceMonitor lowers dpr first
+    fps: 60,
   },
   balanced: {
     tier: "balanced",

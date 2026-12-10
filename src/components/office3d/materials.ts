@@ -75,13 +75,31 @@ function create() {
       sheenColor: new THREE.Color("#6b5a50"),
       sheenRoughness: 0.6,
     }),
+    // deep olive bouclé: a cool accent against the walnut
     fabricSofa: new THREE.MeshPhysicalMaterial({
-      color: "#5d5650",
-      roughness: 0.92,
+      color: "#4f5a48",
+      map: noiseTexture(29, "#9a9a9a", 34),
+      roughness: 0.95,
       sheen: 1,
-      sheenColor: new THREE.Color("#a29386"),
-      sheenRoughness: 0.7,
+      sheenColor: new THREE.Color("#a7b89a"),
+      sheenRoughness: 0.6,
     }),
+    brushedMetal: new THREE.MeshStandardMaterial({
+      color: "#9a9c9e",
+      metalness: 0.85,
+      roughness: 0.3,
+    }),
+    lampShade: new THREE.MeshStandardMaterial({
+      color: "#1d2a26",
+      metalness: 0.4,
+      roughness: 0.45,
+      side: THREE.DoubleSide,
+    }),
+    clockFace: new THREE.MeshStandardMaterial({
+      color: "#e9e3d8",
+      roughness: 0.6,
+    }),
+    clockHand: new THREE.MeshBasicMaterial({ color: "#c2552f" }),
     ceramicLight: new THREE.MeshPhysicalMaterial({
       color: "#d9d2c6",
       roughness: 0.38,
@@ -129,7 +147,7 @@ function create() {
     }),
     wallScreen: new THREE.MeshBasicMaterial({ color: "#0b1110" }),
     rug: new THREE.MeshStandardMaterial({
-      color: "#3b3530",
+      color: "#2f4a4a",
       map: noiseTexture(17, "#7a7068", 30),
       roughness: 1,
     }),

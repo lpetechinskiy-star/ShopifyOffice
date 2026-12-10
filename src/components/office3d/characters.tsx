@@ -217,6 +217,53 @@ function muted(hex: string, amount = 0.22) {
   return c;
 }
 
+/**
+ * Cool light from the agent's own screen on the face and hands, without a
+ * real light: skin facing the screen gets a little blue emission. The
+ * direction and strength live in `userData.screenGlow` and are updated per
+ * frame by the character.
+ */
+const SCREEN_TINT = new THREE.Color("#5f93ff");
+function withScreenGlow(mat: THREE.MeshPhysicalMaterial) {
+  const glow = {
+    uScreenDir: { value: new THREE.Vector3(0, -0.3, 1).normalize() },
+    uScreenGlow: { value: new THREE.Color(0, 0, 0) },
+  };
+  mat.userData.screenGlow = glow;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, glow);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vScreenN;",
+      )
+      .replace(
+        "#include <beginnormal_vertex>",
+        "#include <beginnormal_vertex>\nvScreenN = normalize(mat3(modelMatrix) * objectNormal);",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vScreenN;\nuniform vec3 uScreenDir;\nuniform vec3 uScreenGlow;",
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uScreenGlow * pow(max(dot(normalize(vScreenN), uScreenDir), 0.0), 1.5);",
+      );
+  };
+  mat.customProgramCacheKey = () => "skin-screen-glow";
+}
+
+/** How brightly the screen lights the face, by pose. */
+const SCREEN_GLOW: Record<Pose, number> = {
+  working: 0.2,
+  thinking: 0.12,
+  completed: 0.14,
+  idle: 0.09,
+  error: 0.06,
+  disabled: 0,
+};
+
 function useCharacterMaterials(a: AgentAppearance) {
   return useMemo(() => {
     const skin = new THREE.MeshPhysicalMaterial({
@@ -226,6 +273,7 @@ function useCharacterMaterials(a: AgentAppearance) {
       sheenColor: new THREE.Color("#ffb59a"),
       sheenRoughness: 0.5,
     });
+    withScreenGlow(skin);
     const hair = new THREE.MeshPhysicalMaterial({
       color: a.hair,
       roughness: 0.48,
@@ -792,6 +840,7 @@ export function Character({
   const top = TORSO_TOP[kind];
   const sleeveMat = appearance.outfit === "vest" ? mats.trim : mats.cloth;
 
+  const root = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
   const chest = useRef<THREE.Mesh>(null);
   const head = useRef<THREE.Group>(null);
@@ -813,6 +862,7 @@ export function Character({
     handL: new THREE.Vector3(...POSES[pose].handL),
     handR: new THREE.Vector3(...POSES[pose].handR),
     random: rng(seed),
+    glow: SCREEN_GLOW[pose],
   });
 
   useEffect(() => {
@@ -869,6 +919,18 @@ export function Character({
       reducedMotion ? 1000 : 1.6,
       dt,
     );
+
+    // screen light on the face follows the pose (and the screen's flicker)
+    s.glow = THREE.MathUtils.damp(s.glow, SCREEN_GLOW[pose], 2, dt);
+    const sg = mats.skin.userData.screenGlow as
+      | { uScreenDir: { value: THREE.Vector3 }; uScreenGlow: { value: THREE.Color } }
+      | undefined;
+    if (sg && root.current) {
+      const flicker =
+        pose === "working" && !reducedMotion ? 0.9 + 0.1 * Math.sin(t * 7.3) : 1;
+      sg.uScreenGlow.value.copy(SCREEN_TINT).multiplyScalar(s.glow * flicker);
+      sg.uScreenDir.value.set(0, -0.3, 1).transformDirection(root.current.matrixWorld);
+    }
 
     const breath = reducedMotion ? 0 : Math.sin(t * 1.55) * 0.5 + 0.5;
     if (chest.current)
@@ -927,7 +989,7 @@ export function Character({
   });
 
   return (
-    <group scale={CHAR_SCALE}>
+    <group ref={root} scale={CHAR_SCALE}>
       {/* legs: thighs on the seat, shins down to the floor */}
       {[-1, 1].map((k) => (
         <group key={k}>

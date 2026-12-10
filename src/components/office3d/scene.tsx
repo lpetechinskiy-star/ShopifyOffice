@@ -25,6 +25,7 @@ import {
 } from "@/components/office3d/layout";
 import { Room } from "@/components/office3d/environment";
 import { Lighting } from "@/components/office3d/lighting";
+import { SunBeam, WallClock } from "@/components/office3d/atmosphere";
 import {
   Station,
   useStationMaterials,
@@ -409,6 +410,10 @@ export default function OfficeCanvas({
         <Lighting shadows={quality.shadows} />
         {quality.shadows && <ShadowCadence />}
         <HoverLight ctl={ctl} />
+        <SunBeam dust={!reduced && quality.tier !== "low"} />
+        <group position={[7.53, 2.95, -2.6]} rotation={[0, -Math.PI / 2, 0]}>
+          <WallClock />
+        </group>
         {STATIONS.map((s, i) => (
           <StationNode
             key={s.id}

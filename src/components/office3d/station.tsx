@@ -19,6 +19,7 @@ import {
   ShoppingBag,
 } from "@/components/office3d/furniture";
 import { Succulent } from "@/components/office3d/plants";
+import { DeskLamp, Steam } from "@/components/office3d/atmosphere";
 
 /** Role-specific objects on each desk (local desk space, y = desk top). */
 function RoleProps({
@@ -125,8 +126,12 @@ export function Station({
         <group position={[-0.5, 0, 0.12]} rotation={[0, 0.3, 0]}>
           <Notebook />
         </group>
-        <group position={[-0.68, 0, -0.12]}>
+        <group position={[-0.42, 0, -0.2]}>
           <Mug />
+          <Steam />
+        </group>
+        <group position={[-0.8, 0, -0.26]}>
+          <DeskLamp />
         </group>
         <group position={[-0.32, 0, 0.27]}>
           <Succulent seed={layout.x * 10 + layout.z} />

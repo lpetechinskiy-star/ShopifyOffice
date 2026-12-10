@@ -4,20 +4,22 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { ROOM } from "@/components/office3d/layout";
 import { SCREEN } from "@/components/office3d/environment";
+import { SUN_POSITION } from "@/components/office3d/atmosphere";
 
 // Area-light uniforms are global shader chunks: register them once on load.
 RectAreaLightUniformsLib.init();
 
 /**
- * Architectural lighting: warm linear pendants (area lights), a cool
- * evening key through the windows that casts the shadows, warm shelf and
- * cove fill, and a faint wash from the Command Board. Reflections come from
- * a small baked environment of light panels (no external HDR files).
+ * Architectural lighting at sunset: a low orange-pink sun through the
+ * glazing casts the long soft shadows, the dusk sky fills from the window
+ * side, warm linear pendants and shelf glow hold the room, and the Command
+ * Board adds a faint cool wash. Reflections come from a small baked
+ * environment of light panels.
  */
 export function Lighting({ shadows }: { shadows: boolean }) {
   return (
     <>
-      <hemisphereLight args={["#9fb2c6", "#3a2c22", 0.55]} />
+      <hemisphereLight args={["#a9a3c6", "#3a2c22", 0.5]} />
       {/* linear pendants */}
       {[-1.45, 1.95].map((z) => (
         <rectAreaLight
@@ -27,34 +29,34 @@ export function Lighting({ shadows }: { shadows: boolean }) {
           width={9.5}
           height={0.25}
           color="#ffe2c4"
-          intensity={6}
+          intensity={5}
         />
       ))}
-      {/* cool key through the glazing */}
+      {/* low sunset sun through the glazing: the shadow caster */}
       <directionalLight
-        position={[-12, 7.5, 3]}
-        intensity={1.8}
-        color="#b8cbe0"
+        position={SUN_POSITION}
+        intensity={3.8}
+        color="#ffa772"
         castShadow={shadows}
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
-        shadow-radius={6}
-        shadow-camera-left={-9}
-        shadow-camera-right={9}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
+        shadow-radius={8}
+        shadow-camera-left={-11}
+        shadow-camera-right={11}
+        shadow-camera-top={8}
+        shadow-camera-bottom={-8}
         shadow-camera-near={1}
         shadow-camera-far={30}
       />
-      {/* cool dusk spill through the glazing */}
+      {/* dusk sky through the glazing: pink near the sun, lavender above */}
       <rectAreaLight
         position={[ROOM.minX + 0.15, 1.9, 1.5]}
         rotation={[0, -Math.PI / 2, 0]}
         width={12}
         height={3.4}
-        color="#7f9dc4"
-        intensity={2.4}
+        color="#e8a3a0"
+        intensity={2.2}
       />
       {/* warm fill from the front (implied ceiling downlights behind the camera) */}
       <spotLight
@@ -106,8 +108,8 @@ export function Lighting({ shadows }: { shadows: boolean }) {
         />
         <Lightformer
           form="rect"
-          intensity={1.4}
-          color="#a9c3dc"
+          intensity={1.5}
+          color="#f2b49a"
           position={[-8, 2, 2]}
           rotation-y={Math.PI / 2}
           scale={[16, 4, 1]}
