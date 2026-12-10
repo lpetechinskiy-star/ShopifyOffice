@@ -21,7 +21,7 @@ RectAreaLightUniformsLib.init();
 export function Lighting({ shadows }: { shadows: boolean }) {
   return (
     <>
-      <hemisphereLight args={["#aab7c2", "#4a3a2e", 0.68]} />
+      <hemisphereLight args={["#aab7c2", "#6a5646", 0.68]} />
       {/* what the pendants and downlights over the two rows add up to */}
       {[-1.45, 1.95].map((z) => (
         <rectAreaLight

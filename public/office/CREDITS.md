@@ -28,7 +28,7 @@
 | `parquet_*` (2K) | пол, паркет «ёлочкой» | Poly Haven «Herringbone Parquet» — https://polyhaven.com/a/herringbone_parquet | Jenelle van Heerden, Sergej Majboroda |
 | `walnut_*` (1K) | столы, шкафы, консоль | Poly Haven «Black Walnut Veneer 02» — https://polyhaven.com/a/black_walnut_veneer_02 | Jenelle van Heerden |
 | `marble_*` (1K) | столешница консоли, журнальный столик | ambientCG «Marble014» — https://ambientcg.com/a/Marble014 | ambientCG (Lennart Demes) |
-| `wall-slats_*` (1K) | деревянные рейки на стенах | ambientCG «WoodSiding008» — https://ambientcg.com/a/WoodSiding008 | ambientCG (Lennart Demes) |
+| `travertine_*` (1K) | светлый травертин на задней и правой стенах, плиты ≈1,4 × 2,1 м | ambientCG «Travertine009» — https://ambientcg.com/a/Travertine009 | ambientCG (Lennart Demes) |
 | `wool_*` (1K) | обивка дивана | ambientCG «Fabric031» — https://ambientcg.com/a/Fabric031 | ambientCG (Lennart Demes) |
 | `carpet_*` (1K) | ковёр в лаунже | ambientCG «Carpet016» — https://ambientcg.com/a/Carpet016 | ambientCG (Lennart Demes) |
 

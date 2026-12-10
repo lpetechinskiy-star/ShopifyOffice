@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshReflectorMaterial, RoundedBox } from "@react-three/drei";
 import { ROOM } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
@@ -186,6 +187,24 @@ export function Floor({ reflections }: { reflections: boolean }) {
   );
 }
 
+/** Slab joints on the back wall, one merged mesh (slabs ≈1.4 × 2.1 m). */
+let jointGeometry: THREE.BufferGeometry | null = null;
+function stoneJoints() {
+  if (jointGeometry) return jointGeometry;
+  const parts: THREE.BufferGeometry[] = [];
+  const cols = 11;
+  for (let i = 1; i < cols; i++) {
+    const g = new THREE.BoxGeometry(0.006, H, 0.002);
+    g.translate(ROOM.minX + (i * W) / cols, H / 2, ROOM.backZ + 0.002);
+    parts.push(g);
+  }
+  const row = new THREE.BoxGeometry(W, 0.006, 0.002);
+  row.translate(0, H / 2, ROOM.backZ + 0.002);
+  parts.push(row);
+  jointGeometry = mergeGeometries(parts)!;
+  return jointGeometry;
+}
+
 function BackWall() {
   const m = materials();
   return (
@@ -197,24 +216,8 @@ function BackWall() {
       >
         <planeGeometry args={[W, H]} />
       </mesh>
-      {/* walnut feature panel behind the screen */}
-      <mesh
-        position={[0, H / 2, ROOM.backZ + 0.02]}
-        material={m.walnutMatte}
-        receiveShadow
-      >
-        <boxGeometry args={[5.6, H, 0.04]} />
-      </mesh>
-      {/* vertical reveal joints on the feature panel */}
-      {Array.from({ length: 13 }, (_, i) => (
-        <mesh
-          key={i}
-          position={[-2.8 + (i + 0.5) * (5.6 / 13), H / 2, ROOM.backZ + 0.041]}
-          material={m.graphite}
-        >
-          <boxGeometry args={[0.012, H, 0.002]} />
-        </mesh>
-      ))}
+      {/* fine joints between the travertine slabs */}
+      <mesh geometry={stoneJoints()} material={m.stoneJoint} />
       {/* green contour light behind the TV, washing the wall round it */}
       <mesh
         position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.045]}

@@ -13,9 +13,9 @@ export type PbrName =
   | "parquet"
   | "walnut"
   | "marble"
-  | "wall-slats"
   | "wool"
-  | "carpet";
+  | "carpet"
+  | "travertine";
 
 export interface PbrSet {
   map: THREE.Texture;

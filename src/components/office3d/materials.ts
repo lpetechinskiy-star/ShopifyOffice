@@ -50,16 +50,28 @@ function create() {
       color: "#2b2927",
       roughness: 0.72,
     }),
-    /** Walls: dark vertical timber slats (≈1.4 m per tile). */
+    /** Walls: honed light travertine in ≈1.4 × 2.1 m slabs. */
     plaster: new THREE.MeshStandardMaterial({
-      ...pbr("wall-slats", [11, 3]),
-      color: "#c4b2a2",
+      ...pbr("travertine", [11, 2]),
+      color: "#f2e9dd",
       roughness: 1,
-      aoMapIntensity: 0.8,
+      aoMapIntensity: 0.5,
     }),
+    /** The joints between the slabs: a shade darker than the stone. */
+    stoneJoint: new THREE.MeshStandardMaterial({
+      color: "#8f7d68",
+      roughness: 0.9,
+    }),
+    /**
+     * Warm pale ceiling, so the top of the frame does not sink into black.
+     * Nothing in the room lights it from below, so the light the floor and
+     * walls bounce up is faked with a faint warm glow.
+     */
     ceiling: new THREE.MeshStandardMaterial({
-      color: "#4b453e",
+      color: "#b3a596",
       roughness: 0.95,
+      emissive: "#5a4c3e",
+      emissiveIntensity: 0.55,
     }),
     bronze: new THREE.MeshStandardMaterial({
       color: "#5a4a3a",
