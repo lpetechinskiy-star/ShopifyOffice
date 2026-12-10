@@ -102,11 +102,16 @@ function StationNode({
   activity,
   index,
   reduced,
+  present,
+  onArrive,
 }: {
   layout: StationLayout;
   activity: AgentActivity | undefined;
   index: number;
   reduced: boolean;
+  /** Whether this desk's person may load yet (they arrive one by one). */
+  present: boolean;
+  onArrive: (index: number) => void;
 }) {
   const def = getAgentDefinition(layout.id) ?? AGENTS[index];
   const mats = useStationMaterials();
@@ -153,7 +158,9 @@ function StationNode({
   const swivel = useCallback((angle: number) => {
     if (seat.current) seat.current.rotation.y = angle;
   }, []);
-  const neighbour = layout.x < -0.5 ? 1 : layout.x > 0.5 ? -1 : index % 2 ? 1 : -1;
+  const neighbour =
+    layout.x < -0.5 ? 1 : layout.x > 0.5 ? -1 : index % 2 ? 1 : -1;
+  const arrive = useCallback(() => onArrive(index), [onArrive, index]);
 
   return (
     <Station
@@ -163,17 +170,20 @@ function StationNode({
       chairColor="#2a2522"
       seatRef={seat}
       seated={
-        <group position={[0, 0, 0.12]}>
-          <Character
-            appearance={def.appearance}
-            pose={poseFor(activity, justCompleted)}
-            seed={index + 1}
-            reducedMotion={reduced}
-            onSwivel={swivel}
-            neighbour={neighbour}
-            mug
-          />
-        </group>
+        present && (
+          <group position={[0, 0, 0.12]}>
+            <Character
+              id={layout.id}
+              pose={poseFor(activity, justCompleted)}
+              seed={index + 1}
+              reducedMotion={reduced}
+              onSwivel={swivel}
+              neighbour={neighbour}
+              mug
+              onArrive={arrive}
+            />
+          </group>
+        )
       }
     />
   );
@@ -392,6 +402,19 @@ function Effects() {
 /* Root                                                                */
 /* ------------------------------------------------------------------ */
 
+/** Calls `onFrame` once, after the first frame has been drawn. */
+function FirstFrame({ onFrame }: { onFrame: () => void }) {
+  const done = useRef(false);
+  const cb = useRef(onFrame);
+  useEffect(() => void (cb.current = onFrame));
+  useFrame(() => {
+    if (done.current) return;
+    done.current = true;
+    setTimeout(() => cb.current(), 0);
+  });
+  return null;
+}
+
 export interface OfficeCanvasProps {
   snapshot: OfficeSnapshot;
   ctl: OfficeController;
@@ -400,6 +423,8 @@ export interface OfficeCanvasProps {
   active?: boolean;
   view?: SceneView;
   onReady?: () => void;
+  /** How many people have been drawn so far. */
+  onPeople?: (count: number) => void;
 }
 
 export default function OfficeCanvas({
@@ -410,8 +435,20 @@ export default function OfficeCanvas({
   active = true,
   view,
   onReady,
+  onPeople,
 }: OfficeCanvasProps) {
   const [dpr, setDpr] = useState(quality.dpr[1]);
+  // Each person compiles its skinned shaders on first draw. Mounting all six
+  // with the room stalls a weak GPU (or a software renderer) for seconds, so
+  // the room comes first and people sit down one after another.
+  const [people, setPeople] = useState(0);
+  const arrive = useCallback(
+    (index: number) => setPeople((n) => Math.max(n, index + 2)),
+    [],
+  );
+  useEffect(() => {
+    onPeople?.(Math.min(Math.max(people - 1, 0), STATIONS.length));
+  }, [people, onPeople]);
   const activity = useMemo(
     () => new Map(snapshot.agents.map((a) => [a.id, a.activity])),
     [snapshot.agents],
@@ -450,11 +487,14 @@ export default function OfficeCanvas({
           onIncline={() => setDpr((d) => Math.min(quality.dpr[1], d + 0.25))}
         />
       )}
-      {quality.fps > 0 && <Ticker fps={reduced ? 6 : quality.fps} active={active} />}
+      {quality.fps > 0 && (
+        <Ticker fps={reduced ? 6 : quality.fps} active={active} />
+      )}
       <TextureRedraw />
       <CameraRig ctl={ctl} reduced={reduced} view={view} />
       <Suspense fallback={null}>
         <Room reflections={quality.reflections} />
+        <FirstFrame onFrame={() => setPeople((n) => Math.max(n, 1))} />
         <Lighting shadows={quality.shadows} />
         {quality.shadows && <ShadowCadence />}
         <HoverLight ctl={ctl} />
@@ -469,6 +509,8 @@ export default function OfficeCanvas({
             index={i}
             activity={activity.get(s.id)}
             reduced={reduced}
+            present={i < people}
+            onArrive={arrive}
           />
         ))}
         {quality.effects && <Effects />}

@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  Component,
+  Suspense,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 
@@ -22,6 +29,27 @@ export const MODELS = {
 } as const;
 
 export type ModelName = keyof typeof MODELS;
+
+/**
+ * A model that fails to load (offline, blocked request) is left out instead of
+ * taking the whole office down with it.
+ */
+export class AssetBoundary extends Component<
+  { children: ReactNode; onError?: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn("[office] 3D asset failed to load", error);
+    this.props.onError?.();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 /** Load without Draco (none of the files use it) and with Meshopt. */
 function useModel(name: ModelName) {
@@ -68,9 +96,11 @@ function ModelInner({
 /** One placed model; it appears once loaded without holding up the room. */
 export function Model(props: ModelProps) {
   return (
-    <Suspense fallback={null}>
-      <ModelInner {...props} />
-    </Suspense>
+    <AssetBoundary>
+      <Suspense fallback={null}>
+        <ModelInner {...props} />
+      </Suspense>
+    </AssetBoundary>
   );
 }
 
@@ -177,8 +207,10 @@ export function InstancedModel({
   shadows?: boolean;
 }) {
   return (
-    <Suspense fallback={null}>
-      <InstancedInner name={name} placements={placements} shadows={shadows} />
-    </Suspense>
+    <AssetBoundary>
+      <Suspense fallback={null}>
+        <InstancedInner name={name} placements={placements} shadows={shadows} />
+      </Suspense>
+    </AssetBoundary>
   );
 }

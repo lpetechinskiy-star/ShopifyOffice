@@ -1,8 +1,10 @@
 # Источники ассетов офиса
 
-Все файлы ниже распространяются по лицензии **CC0 1.0** (общественное
-достояние): их можно использовать в коммерческих проектах без указания
-авторства. Авторы перечислены из уважения к их работе.
+Фото, текстуры и модели декора распространяются по лицензии **CC0 1.0**
+(общественное достояние): их можно использовать в коммерческих проектах без
+указания авторства. Авторы перечислены из уважения к их работе. Люди — по
+лицензии **MIT** (Microsoft Rocketbox), её текст лежит в
+`people/LICENSE-Rocketbox.md` и должен оставаться рядом с моделями.
 
 ## Вид из окна
 
@@ -40,3 +42,27 @@
 Высокополигональные растения и книги дополнительно упрощены
 (`gltf-transform simplify --ratio 0.25 --error 0.002`, затем `meshopt`):
 plant-tall 176k → 44k треугольников, plant-leafy 70k → 41k, books 67k → 30k.
+
+## Люди (`people/`, GLB, Meshopt, текстуры webp 1024 px)
+
+Microsoft Rocketbox Avatar Library — https://github.com/microsoft/Microsoft-Rocketbox,
+лицензия MIT, © 2020 Microsoft (`people/LICENSE-Rocketbox.md`). Взяты версии
+`_facial` (с костями век и глаз для моргания и взгляда).
+
+| Файл | Агент | Аватар Rocketbox |
+|---|---|---|
+| `mira.glb` | Mira, поиск товаров | Professions/Business_Female_03 |
+| `theo.glb` | Theo, анализ рынка | Adults/Male_Adult_08 |
+| `kai.glb` | Kai, поставщики | Adults/Male_Adult_20 |
+| `luna.glb` | Luna, реклама | Adults/Female_Adult_11 |
+| `felix.glb` | Felix, прибыль | Professions/Business_Male_04 |
+| `nora.glb` | Nora, магазин | Adults/Female_Adult_14 |
+
+`anim-f.glb`, `anim-m.glb` — клипы motion capture Rocketbox
+(`Assets/Animations/all_animations_max_motextr_static`, префиксы `f_` и `m_`):
+sit_table_breathe_01, sit_table_idle_neutral_01, sit_table_gestic_thoughtful,
+sit_table_idle_look_around, sit_table_idle_relaxed_01, sit_table_idle_waiting_01,
+sit_table_idle_touch_face, sit_table_idle_yawn, sit_table_gestic_shrug_01,
+sit_chair_idle_relaxed_01, drink_drinking, gestic_talk_neutral_01,
+gestic_talk_relaxed_01, idle_stretch_arms_01.
+Сборка: `scripts/build-people.mjs` (FBX2glTF → gltf-transform).

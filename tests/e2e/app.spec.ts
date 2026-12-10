@@ -41,11 +41,16 @@ test.describe("Shopify AI Command Center", () => {
   });
 
   test("3D office renders with WebGL and keeps the live overlay on top", async ({ page }) => {
+    // headless Chromium renders WebGL on the CPU (SwiftShader): compiling the six
+    // skinned avatars' shaders takes ~30 s there (well under a second on a GPU),
+    // and clicks are only reliable once every person has sat down
+    test.slow();
     // headless Chromium has no GPU: force the WebGL path instead of the poster fallback
     await page.goto("/office?office=low");
     const office = page.locator("main").getByTestId("ai-office");
     await expect(office).toHaveAttribute("data-render", "low");
     await expect(office.locator("canvas")).toBeVisible({ timeout: 30_000 });
+    await expect(office).toHaveAttribute("data-people", "6", { timeout: 75_000 });
     await expect(office.getByTestId("wall-screen")).toContainText("Активных задач нет");
     await expect(office.getByTestId("workstation-market-analyst")).toHaveAttribute("data-activity", "idle");
     await office.getByTestId("workstation-store-manager").click();

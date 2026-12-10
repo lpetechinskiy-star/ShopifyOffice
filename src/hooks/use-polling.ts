@@ -44,6 +44,18 @@ export function usePolling<T>(url: string | null, intervalMs: number, initial: T
         }));
         return;
       }
+      if (body === null) {
+        // the body never arrived whole (timed out mid-read, cut connection):
+        // keep the last good data instead of replacing it with nothing
+        if (controller.signal.aborted && controllerRef.current !== controller) return;
+        setState((s) => ({
+          ...s,
+          loading: false,
+          error: controller.signal.aborted ? "Сервер не ответил вовремя" : "Сервер вернул неполный ответ",
+          hint: null,
+        }));
+        return;
+      }
       setState({ data: body as T, error: null, hint: null, loading: false, lastUpdated: Date.now() });
     } catch (err) {
       if (controller.signal.aborted && controllerRef.current !== controller) return;

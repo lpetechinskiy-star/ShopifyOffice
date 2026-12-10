@@ -202,7 +202,9 @@ function Plate({
   return (
     <div
       data-testid={`plate-${agent.id}`}
-      title={completed ? "Задача завершена" : AGENT_ACTIVITY_LABEL[agent.activity]}
+      title={
+        completed ? "Задача завершена" : AGENT_ACTIVITY_LABEL[agent.activity]
+      }
       className={cn(
         "flex items-center gap-1.5 rounded-full border py-[3px] pr-2.5 pl-2 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.9)] backdrop-blur-md transition-[border-color,background-color] duration-200",
         hovered
@@ -244,10 +246,13 @@ export function OfficeStage({
 
   const [render, setRender] = useState<Render>({ mode: "pending" });
   // reduced motion, or a software renderer: still frames, no camera moves
-  const still = reduced || (render.mode === "webgl" && render.quality.fps === 0);
+  const still =
+    reduced || (render.mode === "webgl" && render.quality.fps === 0);
   const [wide, setWide] = useState(true);
   const [visible, setVisible] = useState(true);
   const [ready, setReady] = useState(false);
+  // how many people have sat down in the 3D scene (they arrive one by one)
+  const [seated, setSeated] = useState(0);
   const [hovered, setHovered] = useState<AgentId | null>(null);
   const [focusing, setFocusing] = useState<AgentId | null>(null);
   const [selected, setSelected] = useState<AgentId | null>(null);
@@ -408,6 +413,7 @@ export function OfficeStage({
       aria-label="Офис"
       data-testid="ai-office"
       data-render={render.mode === "webgl" ? render.quality.tier : render.mode}
+      data-people={showCanvas ? seated : undefined}
       className="@container relative overflow-hidden rounded-[22px] border border-white/[0.06] bg-[#0e0d0c] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"
     >
       <div
@@ -433,6 +439,7 @@ export function OfficeStage({
               reduced={still}
               active={visible}
               onReady={() => setReady(true)}
+              onPeople={setSeated}
             />
           </div>
         )}
