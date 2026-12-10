@@ -236,7 +236,7 @@ const DOWNLIGHTS: [number, number][] = [
 
 /** Wall sconces flanking the shelving, plate on the back wall. */
 const SCONCES: [number, number][] = [
-  [-6.12, 2.25],
+  // (the stretch left of the left shelving carries the neon sign instead)
   [-3.14, 2.25],
   [3.14, 2.25],
   [6.12, 2.25],

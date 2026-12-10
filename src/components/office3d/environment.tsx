@@ -8,6 +8,7 @@ import { materials } from "@/components/office3d/materials";
 import { pbr } from "@/components/office3d/pbr";
 import { CityView } from "@/components/office3d/window-view";
 import { FloorLamp, Fixtures } from "@/components/office3d/fixtures";
+import { BRAND, CeilingCove, NeonSign, neon } from "@/components/office3d/neon";
 import { Books } from "@/components/office3d/furniture";
 import { DESK, STATIONS } from "@/components/office3d/layout";
 import {
@@ -27,7 +28,10 @@ export const SCREEN = {
 } as const;
 
 let screenGlowMaterial: THREE.MeshBasicMaterial | null = null;
-/** Additive halo round the TV, brightest at the bezel and gone within a metre. */
+/**
+ * Bias lighting behind the TV: a brand-green LED contour on the back of the
+ * set throws a halo on the wall, brightest at the bezel, gone within a metre.
+ */
 function screenGlow() {
   if (screenGlowMaterial) return screenGlowMaterial;
   const c = document.createElement("canvas");
@@ -47,7 +51,7 @@ function screenGlow() {
   const map = new THREE.CanvasTexture(c);
   screenGlowMaterial = new THREE.MeshBasicMaterial({
     map,
-    color: new THREE.Color("#6fae95").multiplyScalar(0.32),
+    color: new THREE.Color(BRAND).multiplyScalar(0.22),
     blending: THREE.AdditiveBlending,
     transparent: true,
     depthWrite: false,
@@ -128,7 +132,7 @@ function BackWall() {
           <boxGeometry args={[0.012, H, 0.002]} />
         </mesh>
       ))}
-      {/* soft light the screen throws on the wall around it */}
+      {/* green contour light behind the TV, washing the wall round it */}
       <mesh
         position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.045]}
         material={screenGlow()}
@@ -211,6 +215,7 @@ function Shelving({ x, seed }: { x: number; seed: number }) {
   const w = 2.5;
   const shelves = [0.78, 1.42, 2.06, 2.7, 3.34];
   const z = ROOM.backZ + 0.2;
+  const n = neon();
   return (
     <group position={[x, 0, 0]}>
       {/* cabinet base */}
@@ -247,14 +252,24 @@ function Shelving({ x, seed }: { x: number; seed: number }) {
           >
             <boxGeometry args={[w - 0.04, 0.035, 0.36]} />
           </mesh>
-          {/* LED strip under each shelf, towards the back */}
+          {/* brand-green LED strip under each shelf, towards the back,
+              with the light it throws down the dark back panel */}
           {i < shelves.length - 1 && (
-            <mesh
-              position={[0, y + 0.64 - 0.025, ROOM.backZ + 0.06]}
-              material={m.warmLight}
-            >
-              <boxGeometry args={[w - 0.1, 0.006, 0.006]} />
-            </mesh>
+            <>
+              <mesh
+                position={[0, y + 0.64 - 0.025, ROOM.backZ + 0.06]}
+                material={n.tube}
+              >
+                <boxGeometry args={[w - 0.1, 0.006, 0.006]} />
+              </mesh>
+              <mesh
+                position={[0, y + 0.64 - 0.3, ROOM.backZ + 0.033]}
+                material={n.shelfWash}
+                renderOrder={2}
+              >
+                <planeGeometry args={[w - 0.1, 0.55]} />
+              </mesh>
+            </>
           )}
         </group>
       ))}
@@ -419,15 +434,8 @@ function Ceiling() {
       >
         <planeGeometry args={[W, len]} />
       </mesh>
-      {/* perimeter cove: a recessed slot with a light line */}
-      <mesh position={[0, H - 0.02, ROOM.backZ + 0.3]} material={m.warmLight}>
-        <boxGeometry args={[W - 0.6, 0.01, 0.02]} />
-      </mesh>
-      {[ROOM.minX + 0.3, ROOM.maxX - 0.3].map((x) => (
-        <mesh key={x} position={[x, H - 0.02, zMid]} material={m.warmLight}>
-          <boxGeometry args={[0.02, 0.01, len - 0.6]} />
-        </mesh>
-      ))}
+      {/* perimeter cove: brand-green line hidden on a dropped soffit */}
+      <CeilingCove lip={m.ceiling} />
     </group>
   );
 }
@@ -578,7 +586,16 @@ const DESK_SUCCULENTS: Placement[] = STATIONS.map((st, i) => {
   };
 });
 
-export function Room({ reflections }: { reflections: boolean }) {
+/** Neon sign on the free stretch of back wall above the sofa. */
+const SIGN_POSITION: [number, number, number] = [-6.7, 2.78, ROOM.backZ + 0.07];
+
+export function Room({
+  reflections,
+  reduced = false,
+}: {
+  reflections: boolean;
+  reduced?: boolean;
+}) {
   return (
     <group>
       <Floor reflections={reflections} />
@@ -588,6 +605,9 @@ export function Room({ reflections }: { reflections: boolean }) {
       <Ceiling />
       <Lounge />
       <Fixtures />
+      <group position={SIGN_POSITION}>
+        <NeonSign reduced={reduced} />
+      </group>
       <InstancedModel name="plantTall" placements={TALL_PLANTS} />
       <InstancedModel name="plantLeafy" placements={LEAFY_PLANTS} />
       <InstancedModel name="succulent" placements={DESK_SUCCULENTS} />
