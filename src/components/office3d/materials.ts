@@ -52,6 +52,12 @@ function create() {
       metalness: 0.7,
       roughness: 0.42,
     }),
+    /** Window frame: dark anodised bronze, softer than black metal. */
+    frame: new THREE.MeshStandardMaterial({
+      color: "#5a534b",
+      metalness: 0.35,
+      roughness: 0.55,
+    }),
     aluminium: new THREE.MeshStandardMaterial({
       color: "#8d9094",
       metalness: 0.92,

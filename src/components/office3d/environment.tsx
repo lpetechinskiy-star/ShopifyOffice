@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import * as THREE from "three";
 import { MeshReflectorMaterial, RoundedBox } from "@react-three/drei";
 import { ROOM } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
-import { floorTexture, skylineTexture } from "@/components/office3d/textures";
+import { floorTexture } from "@/components/office3d/textures";
+import { CityView } from "@/components/office3d/window-view";
 import { Books, Vase } from "@/components/office3d/furniture";
 import { LeafTree, Palm, SnakePlant } from "@/components/office3d/plants";
 
@@ -227,48 +228,59 @@ function Shelving({ x, seed }: { x: number; seed: number }) {
   );
 }
 
-/** Floor-to-ceiling glazing on the left wall with the evening skyline. */
+/**
+ * Floor-to-ceiling glazing on the left wall. The city outside is a real
+ * photograph (`CityView`); the glass carries a faint reflection of the room's
+ * lights, and the frame is slim and low-contrast so the view reads first.
+ */
 function WindowWall() {
   const m = materials();
-  const sky = useMemo(() => skylineTexture(), []);
+  const glass = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: "#b8c4cc",
+        roughness: 0.04,
+        metalness: 0,
+        envMapIntensity: 3.2,
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+      }),
+    [],
+  );
   const x = ROOM.minX;
   const len = ROOM.frontZ - ROOM.backZ;
+  const zMid = (ROOM.backZ + ROOM.frontZ) / 2;
   const mullions = Math.round(len / 1.45);
   return (
     <group>
-      <mesh
-        position={[x - 7, 3.2, (ROOM.backZ + ROOM.frontZ) / 2 - 2]}
-        rotation={[0, Math.PI / 2, 0]}
-      >
-        <planeGeometry args={[34, 17]} />
-        <meshBasicMaterial map={sky} toneMapped={false} color="#b9c0c8" />
-      </mesh>
+      <Suspense fallback={null}>
+        <CityView />
+      </Suspense>
       {Array.from({ length: mullions + 1 }, (_, i) => (
         <mesh
           key={i}
           position={[x, H / 2, ROOM.backZ + (i * len) / mullions]}
-          material={m.blackMetal}
+          material={m.frame}
           castShadow
         >
-          <boxGeometry args={[0.08, H, 0.06]} />
+          <boxGeometry args={[0.07, H, 0.04]} />
         </mesh>
       ))}
-      <mesh
-        position={[x, 0.06, (ROOM.backZ + ROOM.frontZ) / 2]}
-        material={m.blackMetal}
-      >
-        <boxGeometry args={[0.12, 0.12, len]} />
+      {/* sill, head and a thin transom */}
+      <mesh position={[x, 0.05, zMid]} material={m.frame}>
+        <boxGeometry args={[0.12, 0.1, len]} />
+      </mesh>
+      <mesh position={[x, H - 0.03, zMid]} material={m.frame}>
+        <boxGeometry args={[0.1, 0.06, len]} />
+      </mesh>
+      <mesh position={[x, 3.05, zMid]} material={m.frame}>
+        <boxGeometry args={[0.05, 0.025, len]} />
       </mesh>
       <mesh
-        position={[x, 3.55, (ROOM.backZ + ROOM.frontZ) / 2]}
-        material={m.blackMetal}
-      >
-        <boxGeometry args={[0.1, 0.05, len]} />
-      </mesh>
-      <mesh
-        position={[x + 0.01, H / 2, (ROOM.backZ + ROOM.frontZ) / 2]}
+        position={[x + 0.01, H / 2, zMid]}
         rotation={[0, Math.PI / 2, 0]}
-        material={m.glass}
+        material={glass}
       >
         <planeGeometry args={[len, H]} />
       </mesh>
