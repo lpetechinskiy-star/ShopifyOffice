@@ -17,7 +17,7 @@
 | `dubai.jpg` (4000 px), `dubai-2k.jpg` (2000 px, для слабых устройств), `dubai-lights.webp` (маска горящих окон) | Unsplash, «Burj Khalifa skyline in Dubai» — https://unsplash.com/photos/j-nRfGUHswQ, лицензия Unsplash | Ahmed Aldaie (https://unsplash.com/@ahmedaldaie) |
 
 Оригинал (4000 × 5998) переведён в цилиндрическую проекцию и кадрирован
-скриптом `scripts/bake-city-view.mjs`: Бурдж-Халифа в левой трети окна,
+скриптом `scripts/bake-city-view.mjs`: Бурдж-Халифа целиком, правее середины окна,
 горизонт низко, на уровне голов сидящих людей. Маска горящих окон посчитана
 по яркости самого фото.
 

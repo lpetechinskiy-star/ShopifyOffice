@@ -517,12 +517,13 @@ function Lounge() {
         scale={0.9}
       />
       <Model name="vaseBottle" position={[-1.5, 0.5, 0.05]} scale={0.55} />
-      {/* tripod floor lamp at the window end of the sofa */}
-      <group position={[-1.5, 0, -0.62]}>
+      {/* tripod floor lamp at the shelf end of the sofa: the window end stays
+          clear so nothing stands in front of the Burj Khalifa */}
+      <group position={[1.55, 0, -0.6]}>
         <FloorLamp />
       </group>
-      {/* arc lamp */}
-      <group position={[1.45, 0, -0.35]}>
+      {/* arc lamp beside the coffee table, reaching over the sofa */}
+      <group position={[1.35, 0, 0.75]} rotation={[0, -0.75, 0]}>
         <mesh position={[0, 0.02, 0]} material={m.blackMetal}>
           <cylinderGeometry args={[0.16, 0.16, 0.04, 24]} />
         </mesh>

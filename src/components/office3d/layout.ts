@@ -40,10 +40,14 @@ export const DESK = {
 /** Where the character sits relative to the desk centre (local space) */
 export const SEAT = { z: -0.72, height: 0.5 } as const;
 
+/**
+ * Home view: from the right of centre, turned towards the glazing, so the
+ * view of Dubai fills the left of the frame while all six desks stay in.
+ */
 export const CAMERA = {
-  position: [0.7, 3.65, 8.7] as [number, number, number],
-  target: [-0.25, 0.82, -0.55] as [number, number, number],
-  fov: 37,
+  position: [1.5, 3.65, 9.2] as [number, number, number],
+  target: [-1.1, 0.85, -0.55] as [number, number, number],
+  fov: 40,
 } as const;
 
 /**

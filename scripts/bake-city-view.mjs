@@ -8,7 +8,7 @@
  *
  * The photo is an ordinary (rectilinear) portrait shot, about a 35 mm lens:
  * 37.8° across, horizon on the middle row. It is re-projected onto the
- * cylinder `CityView` hangs outside the glazing, scaled to 58 % of its real
+ * cylinder `CityView` hangs outside the glazing, scaled to 80 % of its real
  * angular size so the whole Burj Khalifa fits under the window head, with
  * the tower on the cylinder's centre line.
  *
@@ -28,10 +28,10 @@ if (!src) {
 const OUT = "public/office";
 
 const LENS_DEG = 37.8; // horizontal field of the original photo
-const SCALE = 0.58; // its angular size on the cylinder
+const SCALE = 0.8; // its angular size on the cylinder
 const MARGIN = 0.06; // mirrored margin on each side, rarely seen
 const WIDTH = 4000;
-const TAN_TOP = 0.235; // vertical extent of the bake, tan(elevation)
+const TAN_TOP = 0.29; // vertical extent of the bake, tan(elevation)
 const TAN_BOTTOM = -0.19;
 const TOWER_X = 0.491; // the Burj Khalifa spire, fraction of photo width
 const CROP = [2, 3]; // the original has a dark border column on the right

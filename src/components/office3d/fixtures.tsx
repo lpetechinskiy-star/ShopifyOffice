@@ -199,13 +199,17 @@ function onDesk(i: number, x: number, z: number): [number, number] {
 }
 
 /**
- * Opal globe pendants hang over the four outer desks. The middle column
+ * Opal globe pendants hang over three of the outer desks. The middle column
  * (Theo, Felix) sits in the camera's line to the wall TV, where a pendant
- * would slide behind the live board, so those two desks are lit by recessed
- * spots instead.
+ * would slide behind the live board, and a globe over Luna's desk would
+ * hang in front of the glazing and the Burj Khalifa: those three desks are
+ * lit by recessed spots instead.
  */
+const SPOT_DESKS = STATIONS.map((s, i) => i).filter(
+  (i) => STATIONS[i].x === 0 || STATIONS[i].id === "ad-strategist",
+);
 const PENDANT_DESKS = STATIONS.map((s, i) => i).filter(
-  (i) => STATIONS[i].x !== 0,
+  (i) => !SPOT_DESKS.includes(i),
 );
 const GLOBE_R = 0.16;
 const GLOBE_Y = 2.6;
@@ -213,11 +217,8 @@ const PENDANTS = PENDANT_DESKS.map((i) => onDesk(i, 0, 0.05));
 
 /** Recessed downlights: over the middle desks, the walls and the aisles. */
 const DOWNLIGHTS: [number, number][] = [
-  // middle column
-  [-0.45, -1.45],
-  [0.45, -1.45],
-  [-0.45, 1.75],
-  [0.45, 1.75],
+  // a pair over each spot-lit desk
+  ...SPOT_DESKS.flatMap((i) => [onDesk(i, -0.45, 0.05), onDesk(i, 0.45, 0.05)]),
   // wall washers over the shelving
   [-5.2, -4.1],
   [-3.9, -4.1],
@@ -330,24 +331,18 @@ function Downlights() {
     [],
   );
   const items = useMemo(() => {
-    const deskPools = STATIONS.flatMap((st, i) =>
-      st.x === 0
-        ? [
-            (() => {
-              const [x, z] = onDesk(i, 0, 0.02);
-              return {
-                position: [x, DESK.height + 0.004, z] as [
-                  number,
-                  number,
-                  number,
-                ],
-                rotation: [-Math.PI / 2, 0, 0] as [number, number, number],
-                scale: [1.9, 1.1, 1] as [number, number, number],
-              };
-            })(),
-          ]
-        : [],
-    );
+    const deskPools = SPOT_DESKS.map((i) => {
+      const [x, z] = onDesk(i, 0, 0.02);
+      return {
+        position: [x, DESK.height + 0.004, z] as [number, number, number],
+        rotation: [-Math.PI / 2, 0, STATIONS[i].rotY] as [
+          number,
+          number,
+          number,
+        ],
+        scale: [1.9, 1.1, 1] as [number, number, number],
+      };
+    });
     // pools nearer the camera read as lens blobs on the floor: left out
     const floor = DOWNLIGHTS.filter(([, z]) => z > -4 && z < 3).map(
       ([x, z]) => ({

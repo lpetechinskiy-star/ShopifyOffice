@@ -11,7 +11,7 @@ import { useTexture } from "@react-three/drei";
  * License), re-projected onto a cylinder so its verticals stay straight
  * (`scripts/bake-city-view.mjs`). It hangs ~30 m out, so the window frame
  * and the city shift against each other as the camera moves: real parallax.
- * The Burj Khalifa stands in the left third of the glass, the horizon lies
+ * The Burj Khalifa stands whole, right of the middle of the glass, the horizon lies
  * low, level with the seated people's heads in the overview, as from an
  * office high up. Only the windows that are really lit in the photo
  * twinkle: a brightness mask baked from it.
@@ -24,17 +24,17 @@ const CITY_LIGHTS = "/office/dubai-lights.webp";
 /** Photo geometry, fixed by the bake (printed by the bake script). */
 const PHOTO = {
   /** Horizontal coverage of the image, degrees of panorama. */
-  span: 24.555,
+  span: 33.869,
   /** tan(top elevation) and tan(bottom elevation) of the image. */
-  tanTop: 0.235,
+  tanTop: 0.29,
   tanBottom: -0.19,
 };
 
 const RADIUS = 32;
 /** Height of the photographed horizon on the cylinder (m): low, high floor. */
-const HORIZON_Y = -2.2;
+const HORIZON_Y = -3.0;
 /** The tower faces this way: angle from −z towards −x, degrees. */
-const CENTRE_ANGLE = 41.6;
+const CENTRE_ANGLE = 45;
 const CENTRE = new THREE.Vector3(0, 0, 3.5);
 
 const vertex = /* glsl */ `
