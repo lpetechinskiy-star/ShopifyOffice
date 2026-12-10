@@ -10,6 +10,19 @@ import type { SystemHealth } from "@/lib/domain/health";
 import { getSystemHealth } from "@/lib/system/health";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const TREND_BUCKETS = 12;
+
+/** Count timestamps into equal buckets between `since` and now, oldest first. */
+function bucket(dates: (Date | null)[], since: Date): number[] {
+  const out = new Array<number>(TREND_BUCKETS).fill(0);
+  const span = DAY_MS / TREND_BUCKETS;
+  for (const d of dates) {
+    if (!d) continue;
+    const i = Math.floor((d.getTime() - since.getTime()) / span);
+    if (i >= 0 && i < TREND_BUCKETS) out[i] += 1;
+  }
+  return out;
+}
 
 function agentName(agentId: string | null): string | null {
   return agentId ? (getAgentDefinition(agentId)?.name ?? agentId) : null;
@@ -54,6 +67,12 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
         take: 5,
       }),
     ]);
+  const [startedRows, createdRows, approvalRows, failedRows] = await Promise.all([
+    db.task.findMany({ where: { ...notWorkflow, startedAt: { gte: since } }, select: { startedAt: true } }),
+    db.task.findMany({ where: { ...notWorkflow, createdAt: { gte: since } }, select: { createdAt: true } }),
+    db.approval.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
+    db.task.findMany({ where: { status: "failed", updatedAt: { gte: since } }, select: { updatedAt: true } }),
+  ]);
   const [tasksToday, completedToday, completedTotal, failedToday, workflowRows] = await Promise.all([
     db.task.count({ where: { ...notWorkflow, createdAt: { gte: today } } }),
     db.task.count({ where: { ...notWorkflow, status: "completed", completedAt: { gte: today } } }),
@@ -126,6 +145,12 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
       },
       pendingApprovals,
       failedLast24h: failed24,
+      trends: {
+        working: bucket(startedRows.map((r) => r.startedAt), since),
+        queued: bucket(createdRows.map((r) => r.createdAt), since),
+        approvals: bucket(approvalRows.map((r) => r.createdAt), since),
+        failed: bucket(failedRows.map((r) => r.updatedAt), since),
+      },
       errors,
       warnings,
     },

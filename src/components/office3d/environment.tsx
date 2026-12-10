@@ -20,6 +20,36 @@ export const SCREEN = {
   z: ROOM.backZ + 0.09,
 } as const;
 
+let screenGlowMaterial: THREE.MeshBasicMaterial | null = null;
+/** Additive halo round the TV, brightest at the bezel and gone within a metre. */
+function screenGlow() {
+  if (screenGlowMaterial) return screenGlowMaterial;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 160;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, c.width, c.height);
+  // a blurred rounded rectangle the size of the screen inside the plane
+  g.filter = "blur(22px)";
+  g.fillStyle = "#fff";
+  const sx = (SCREEN.w / (SCREEN.w + 1.8)) * c.width;
+  const sy = (SCREEN.h / (SCREEN.h + 1.3)) * c.height;
+  g.beginPath();
+  g.roundRect((c.width - sx) / 2, (c.height - sy) / 2, sx, sy, 12);
+  g.fill();
+  const map = new THREE.CanvasTexture(c);
+  screenGlowMaterial = new THREE.MeshBasicMaterial({
+    map,
+    color: new THREE.Color("#6fae95").multiplyScalar(0.32),
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  return screenGlowMaterial;
+}
+
 export function Floor({ reflections }: { reflections: boolean }) {
   const map = useMemo(() => {
     const t = floorTexture().clone();
@@ -91,13 +121,25 @@ function BackWall() {
           <boxGeometry args={[0.012, H, 0.002]} />
         </mesh>
       ))}
-      {/* screen bezel; the live board is a DOM layer placed on the screen plane */}
+      {/* soft light the screen throws on the wall around it */}
+      <mesh
+        position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.045]}
+        material={screenGlow()}
+        renderOrder={1}
+      >
+        <planeGeometry args={[SCREEN.w + 1.8, SCREEN.h + 1.3]} />
+      </mesh>
+      {/* a slim TV: dark titanium bezel round a body set back from the wall;
+          the live board is a DOM layer placed on the screen plane */}
+      <mesh position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.06]} material={m.blackMetal}>
+        <boxGeometry args={[SCREEN.w - 0.4, SCREEN.h - 0.3, 0.03]} />
+      </mesh>
       <RoundedBox
-        args={[SCREEN.w + 0.1, SCREEN.h + 0.1, 0.06]}
-        radius={0.02}
+        args={[SCREEN.w + 0.05, SCREEN.h + 0.05, 0.03]}
+        radius={0.012}
         smoothness={3}
-        position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.07]}
-        material={m.blackMetal}
+        position={[SCREEN.x, SCREEN.y, ROOM.backZ + 0.083]}
+        material={m.tvFrame}
         castShadow
       />
       <mesh

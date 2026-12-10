@@ -38,6 +38,11 @@ export interface WallScreenData {
   products: { total: number; latest: { id: string; name: string; status: string; researchedAt: string }[] };
   pendingApprovals: number;
   failedLast24h: number;
+  /**
+   * Activity over the last 24 hours in 12 two-hour buckets, oldest first:
+   * tasks started, tasks queued, approvals requested, tasks failed.
+   */
+  trends: { working: number[]; queued: number[]; approvals: number[]; failed: number[] };
   errors: { id: string; message: string; at: string; source: string }[];
   warnings: { id: string; message: string }[];
 }

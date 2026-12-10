@@ -47,6 +47,12 @@ function create() {
       metalness: 0.85,
       roughness: 0.38,
     }),
+    // dark titanium bezel of the wall TV
+    tvFrame: new THREE.MeshStandardMaterial({
+      color: "#26272a",
+      metalness: 0.9,
+      roughness: 0.3,
+    }),
     blackMetal: new THREE.MeshStandardMaterial({
       color: "#151515",
       metalness: 0.7,
