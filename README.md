@@ -13,6 +13,8 @@
 | ![Главная](docs/screenshots/overview.webp) | ![Офис](docs/screenshots/office.webp) |
 | **Офис в демо-режиме** | **Панель сотрудника** |
 | ![Демо-режим](docs/screenshots/office-demo.webp) | ![Панель сотрудника](docs/screenshots/office-panel.webp) |
+| **Сотрудник крупным планом** | **Табло команды** |
+| ![Крупный план](docs/screenshots/office-closeup.webp) | ![Табло команды](docs/screenshots/office-tv.webp) |
 
 ## Требования
 

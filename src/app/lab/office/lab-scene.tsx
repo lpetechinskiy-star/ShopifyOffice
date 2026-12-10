@@ -34,6 +34,10 @@ const OfficeLab = dynamic(
             view={view}
             quality={QUALITY.high}
             reduced={q.has("still")}
+            // capture scripts wait for <html data-people="6">
+            onPeople={(n) =>
+              (document.documentElement.dataset.people = String(n))
+            }
           />
         );
       };
