@@ -36,12 +36,15 @@
 | `vase-jug.glb` | Ceramic Vase 04 — https://polyhaven.com/a/ceramic_vase_04 | James Ray Cock |
 | `books.glb` | Book Encyclopedia Set 01 — https://polyhaven.com/a/book_encyclopedia_set_01 | John Malcolm |
 | `side-table.glb` | Side Table 01 — https://polyhaven.com/a/side_table_01 | James Ray Cock |
+| `wall-sconce.glb` | Industrial Wall Sconce — https://polyhaven.com/a/industrial_wall_sconce | Ulan Cabanilla |
 
 Конвертация: `gltf-transform optimize <model>.gltf <name>.glb --compress meshopt
 --texture-compress webp --texture-size 1024` (512 для мелких предметов).
 Высокополигональные растения и книги дополнительно упрощены
 (`gltf-transform simplify --ratio 0.25 --error 0.002`, затем `meshopt`):
 plant-tall 176k → 44k треугольников, plant-leafy 70k → 41k, books 67k → 30k.
+У бра лампочке добавлено тёплое свечение (`KHR_materials_emissive_strength`).
+Подвесы-шары, встроенные споты и торшер-тренога сделаны в коде (`fixtures.tsx`).
 
 ## Люди (`people/`, GLB, Meshopt, текстуры webp 1024 px)
 

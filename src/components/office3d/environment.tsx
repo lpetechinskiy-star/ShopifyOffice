@@ -7,6 +7,7 @@ import { ROOM } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { pbr } from "@/components/office3d/pbr";
 import { CityView } from "@/components/office3d/window-view";
+import { FloorLamp, Fixtures } from "@/components/office3d/fixtures";
 import { Books } from "@/components/office3d/furniture";
 import { DESK, STATIONS } from "@/components/office3d/layout";
 import {
@@ -427,31 +428,11 @@ function Ceiling() {
           <boxGeometry args={[0.02, 0.01, len - 0.6]} />
         </mesh>
       ))}
-      {/* linear pendants over each row */}
-      {[-1.45, 1.95].map((z) => (
-        <group key={z} position={[0, 3.55, z]}>
-          <mesh material={m.blackMetal}>
-            <boxGeometry args={[9.6, 0.05, 0.07]} />
-          </mesh>
-          <mesh position={[0, -0.027, 0]} material={m.warmLight}>
-            <boxGeometry args={[9.5, 0.004, 0.045]} />
-          </mesh>
-          {[-4.4, 0, 4.4].map((x) => (
-            <mesh
-              key={x}
-              position={[x, (H - 3.55) / 2, 0]}
-              material={m.blackMetal}
-            >
-              <cylinderGeometry args={[0.003, 0.003, H - 3.55, 4]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
     </group>
   );
 }
 
-/** Lounge corner by the window: sofa, coffee table, arc lamp. */
+/** Lounge corner by the window: sofa, coffee table, two floor lamps. */
 function Lounge() {
   const m = materials();
   return (
@@ -528,6 +509,10 @@ function Lounge() {
         scale={0.9}
       />
       <Model name="vaseBottle" position={[-1.5, 0.5, 0.05]} scale={0.55} />
+      {/* tripod floor lamp at the window end of the sofa */}
+      <group position={[-1.5, 0, -0.62]}>
+        <FloorLamp />
+      </group>
       {/* arc lamp */}
       <group position={[1.45, 0, -0.35]}>
         <mesh position={[0, 0.02, 0]} material={m.blackMetal}>
@@ -602,6 +587,7 @@ export function Room({ reflections }: { reflections: boolean }) {
       <RightWall />
       <Ceiling />
       <Lounge />
+      <Fixtures />
       <InstancedModel name="plantTall" placements={TALL_PLANTS} />
       <InstancedModel name="plantLeafy" placements={LEAFY_PLANTS} />
       <InstancedModel name="succulent" placements={DESK_SUCCULENTS} />

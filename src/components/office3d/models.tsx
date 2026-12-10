@@ -26,6 +26,7 @@ export const MODELS = {
   vaseJug: "/office/models/vase-jug.glb",
   books: "/office/models/books.glb",
   sideTable: "/office/models/side-table.glb",
+  wallSconce: "/office/models/wall-sconce.glb",
 } as const;
 
 export type ModelName = keyof typeof MODELS;

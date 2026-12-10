@@ -53,12 +53,12 @@ function create() {
     /** Walls: dark vertical timber slats (≈1.4 m per tile). */
     plaster: new THREE.MeshStandardMaterial({
       ...pbr("wall-slats", [11, 3]),
-      color: "#a7978a",
+      color: "#c4b2a2",
       roughness: 1,
       aoMapIntensity: 0.8,
     }),
     ceiling: new THREE.MeshStandardMaterial({
-      color: "#1f1d1b",
+      color: "#4b453e",
       roughness: 0.95,
     }),
     bronze: new THREE.MeshStandardMaterial({

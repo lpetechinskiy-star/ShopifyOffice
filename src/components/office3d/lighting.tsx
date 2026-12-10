@@ -12,15 +12,16 @@ RectAreaLightUniformsLib.init();
 /**
  * Architectural lighting at sunset: a low orange-pink sun through the
  * glazing casts the long soft shadows, the dusk sky fills from the window
- * side, warm linear pendants and shelf glow hold the room, and the Command
+ * side, the pendants, downlights and shelf glow hold the room (their visible
+ * pools are decals, see fixtures.tsx), and the Command
  * Board adds a faint cool wash. Reflections come from a small baked
  * environment of light panels.
  */
 export function Lighting({ shadows }: { shadows: boolean }) {
   return (
     <>
-      <hemisphereLight args={["#a9a3c6", "#3a2c22", 0.5]} />
-      {/* linear pendants */}
+      <hemisphereLight args={["#b3adcc", "#4a3a2e", 0.68]} />
+      {/* what the pendants and downlights over the two rows add up to */}
       {[-1.45, 1.95].map((z) => (
         <rectAreaLight
           key={z}
@@ -29,7 +30,7 @@ export function Lighting({ shadows }: { shadows: boolean }) {
           width={9.5}
           height={0.25}
           color="#ffe2c4"
-          intensity={5}
+          intensity={6.6}
         />
       ))}
       {/* low sunset sun through the glazing: the shadow caster */}
@@ -63,7 +64,7 @@ export function Lighting({ shadows }: { shadows: boolean }) {
         position={[0, 4.1, 7.5]}
         angle={0.75}
         penumbra={1}
-        intensity={20}
+        intensity={26}
         distance={18}
         decay={2}
         color="#fff1e4"
@@ -77,7 +78,7 @@ export function Lighting({ shadows }: { shadows: boolean }) {
           width={2.3}
           height={2.6}
           color="#ffbf80"
-          intensity={1.4}
+          intensity={1.8}
         />
       ))}
       {/* Command Board wash */}

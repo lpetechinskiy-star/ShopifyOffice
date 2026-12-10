@@ -31,6 +31,7 @@ import {
 } from "@/components/office3d/layout";
 import { onTextureLoaded } from "@/components/office3d/pbr";
 import { Room } from "@/components/office3d/environment";
+import { NOT_REFLECTED } from "@/components/office3d/fixtures";
 import { Lighting } from "@/components/office3d/lighting";
 import { SunBeam, WallClock } from "@/components/office3d/atmosphere";
 import {
@@ -474,6 +475,7 @@ export default function OfficeCanvas({
       }}
       onCreated={({ camera, gl }) => {
         trackRenderer(gl);
+        camera.layers.enable(NOT_REFLECTED);
         camera.lookAt(...(view?.target ?? CAMERA.target));
         // two frames so the first lit image is on screen before the poster fades
         requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()));
