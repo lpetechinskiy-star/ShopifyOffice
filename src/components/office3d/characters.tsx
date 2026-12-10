@@ -7,7 +7,7 @@ import { useGLTF } from "@react-three/drei";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { AgentId } from "@/lib/agents/registry";
 import type { AgentActivity } from "@/lib/domain/agent-status";
-import { DESK } from "@/components/office3d/layout";
+import { DESK, LAPTOP_Z, SEAT } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { rng } from "@/components/office3d/textures";
 import { AssetBoundary } from "@/components/office3d/models";
@@ -164,6 +164,18 @@ function clipsOf(anims: THREE.AnimationClip[]) {
 const AVATAR_OFFSET = new THREE.Vector3(0, -0.07, -0.02);
 /** The mug on the desk, in chair space. */
 const MUG_REST = new THREE.Vector3(-0.4, DESK.height, 0.42);
+/**
+ * Where the wrists rest while typing, in chair space: just above the
+ * laptop's deck, a hand's length (13 cm) short of the middle of its keyboard (the
+ * keyboard sits 3 cm behind the laptop's centre).
+ */
+const KEYS = new THREE.Vector3(
+  0,
+  DESK.height + 0.045,
+  LAPTOP_Z - 0.03 - 0.13 - SEAT.z,
+);
+/** Half the spread between the two wrists. */
+const KEYS_HALF = 0.095;
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
@@ -182,6 +194,62 @@ function rotateWorld(bone: THREE.Object3D, q: THREE.Quaternion) {
   bone.updateMatrixWorld(true);
 }
 
+const ikS = new THREE.Vector3();
+const ikE = new THREE.Vector3();
+const ikW = new THREE.Vector3();
+const ikT = new THREE.Vector3();
+const ikA = new THREE.Vector3();
+const ikB = new THREE.Vector3();
+const ikN = new THREE.Vector3();
+const ikQ = new THREE.Quaternion();
+const ikI = new THREE.Quaternion();
+const DOWN = new THREE.Vector3(0, -1, 0);
+
+/**
+ * Two-bone reach: bend the elbow so shoulder-to-wrist spans the distance to
+ * `target` (world space), then swing the upper arm onto it. The elbow keeps
+ * the clip's bend plane, so the arm still looks like the mocap one. `w`
+ * blends from the clip pose (0) to the full reach (1).
+ */
+function reach(arm: Arm, target: THREE.Vector3, w: number) {
+  if (w <= 0.001) return;
+  arm.upper.getWorldPosition(ikS);
+  arm.fore.getWorldPosition(ikE);
+  arm.hand.getWorldPosition(ikW);
+  const a = ikS.distanceTo(ikE);
+  const b = ikE.distanceTo(ikW);
+  const d = THREE.MathUtils.clamp(
+    ikS.distanceTo(target),
+    Math.abs(a - b) + 1e-3,
+    a + b - 1e-3,
+  );
+  // elbow: current and wanted inner angle
+  ikA.subVectors(ikS, ikE).normalize();
+  ikB.subVectors(ikW, ikE).normalize();
+  const now = Math.acos(THREE.MathUtils.clamp(ikA.dot(ikB), -1, 1));
+  const want = Math.acos(
+    THREE.MathUtils.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1),
+  );
+  ikN.crossVectors(ikA, ikB);
+  if (ikN.lengthSq() < 1e-8) ikN.crossVectors(ikA, DOWN);
+  ikN.normalize();
+  rotateWorld(arm.fore, ikQ.setFromAxisAngle(ikN, (want - now) * w));
+  // shoulder: point the shoulder-to-wrist line at the target
+  arm.hand.getWorldPosition(ikW);
+  ikA.subVectors(ikW, ikS).normalize();
+  ikB.subVectors(target, ikS).normalize();
+  ikQ.setFromUnitVectors(ikA, ikB);
+  rotateWorld(arm.upper, ikI.identity().slerp(ikQ, w));
+}
+
+interface Arm {
+  upper: THREE.Object3D;
+  fore: THREE.Object3D;
+  hand: THREE.Object3D;
+  /** Wrist target on the keyboard, in chair space. */
+  target: THREE.Vector3;
+}
+
 interface Bones {
   head: THREE.Object3D;
   neck: THREE.Object3D;
@@ -190,6 +258,8 @@ interface Bones {
   lidsTop: THREE.Object3D[];
   hands: THREE.Object3D[];
   handR: THREE.Object3D;
+  /** Left and right arm chains, for the typing reach. */
+  arms: Arm[];
   lidRest: number[];
   /** Bones the code bends after the clips, with their last clip pose. */
   touched: THREE.Object3D[];
@@ -208,6 +278,13 @@ function findBones(root: THREE.Object3D): Bones {
     lidRest: lidsTop.map((b) => b.position.x),
     hands: [get("Bip01_L_Hand"), get("Bip01_R_Hand")],
     handR: get("Bip01_R_Hand"),
+    // the agent faces +z, so its left hand works on the +x half of the keys
+    arms: (["L", "R"] as const).map((side) => ({
+      upper: get(`Bip01_${side}_UpperArm`),
+      fore: get(`Bip01_${side}_Forearm`),
+      hand: get(`Bip01_${side}_Hand`),
+      target: KEYS.clone().setX(side === "L" ? KEYS_HALF : -KEYS_HALF),
+    })),
     touched: [],
     clipPose: [],
   };
@@ -215,7 +292,14 @@ function findBones(root: THREE.Object3D): Bones {
 
 /** Bones bent in code on top of the clips. */
 function withTouched(b: Bones): Bones {
-  const touched = [b.spine, b.neck, b.head, ...b.eyes, ...b.hands];
+  const touched = [
+    b.spine,
+    b.neck,
+    b.head,
+    ...b.eyes,
+    ...b.arms.flatMap((a) => [a.upper, a.fore]),
+    ...b.hands,
+  ];
   return { ...b, touched, clipPose: touched.map((o) => o.quaternion.clone()) };
 }
 
@@ -314,6 +398,8 @@ function Avatar({
     gazePitch: 0,
     swivel: 0,
     hold: 0,
+    /** 0..1: how far the hands have gone to the keyboard. */
+    keys: 0,
     tempo: 0.9 + rng(seed * 7)() * 0.2,
   });
 
@@ -440,6 +526,14 @@ function Avatar({
         new THREE.Quaternion().setFromAxisAngle(right, s.gazePitch * 0.25),
       );
     for (const e of bones.eyes) rotateWorld(e, eyeQ);
+
+    // hands on the keyboard while working: reach for the laptop's keys
+    const keysGoal = pose === "working" ? 1 : 0;
+    s.keys += (keysGoal - s.keys) * (reducedMotion ? 1 : 1 - Math.exp(-dt * 4));
+    if (s.keys > 0.001) {
+      for (const arm of bones.arms)
+        reach(arm, r.localToWorld(ikT.copy(arm.target)), s.keys);
+    }
 
     // typing: quick, small, out-of-step taps of both hands
     if (pose === "working" && !reducedMotion) {

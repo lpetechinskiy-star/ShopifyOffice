@@ -3,7 +3,12 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { AgentId } from "@/lib/agents/registry";
-import { DESK, SEAT, type StationLayout } from "@/components/office3d/layout";
+import {
+  DESK,
+  LAPTOP_Z,
+  SEAT,
+  type StationLayout,
+} from "@/components/office3d/layout";
 import {
   Calculator,
   Chair,
@@ -157,7 +162,9 @@ export function Station({
         {seated}
       </group>
       <group position={[0, DESK.height, -0.1]}>
-        <Laptop screenMaterial={mats.screen} markMaterial={mats.mark} />
+        <group position={[0, 0, LAPTOP_Z + 0.1]}>
+          <Laptop screenMaterial={mats.screen} markMaterial={mats.mark} />
+        </group>
         <group position={[-0.5, 0, 0.12]} rotation={[0, 0.3, 0]}>
           <Notebook />
         </group>

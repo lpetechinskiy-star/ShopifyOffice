@@ -21,6 +21,12 @@ const OfficeLab = dynamic(
               }
             : undefined;
         const snapshot = buildDemoSnapshot(Number(q.get("tick") ?? 3));
+        // ?work: everyone at the keyboard, to check the typing hands
+        if (q.get("work"))
+          snapshot.agents = snapshot.agents.map((a) => ({
+            ...a,
+            activity: "working",
+          }));
         if (q.get("idle"))
           snapshot.agents = snapshot.agents.map((a) => ({
             ...a,

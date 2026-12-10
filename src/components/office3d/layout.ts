@@ -37,6 +37,12 @@ export const DESK = {
   height: 0.75,
   top: 0.05,
 } as const;
+/**
+ * Laptop centre in desk space (z, towards the agent is negative): close to
+ * the desk edge, so a seated agent's hands rest on its keyboard.
+ */
+export const LAPTOP_Z = -0.24;
+
 /** Where the character sits relative to the desk centre (local space) */
 export const SEAT = { z: -0.72, height: 0.5 } as const;
 
