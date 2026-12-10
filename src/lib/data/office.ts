@@ -72,7 +72,7 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
       id: `task-${t.id}`,
       message: `${t.title}: ${t.error ?? "ошибка без описания"}`,
       at: t.updatedAt.toISOString(),
-      source: agentName(t.agentId) ?? "Orchestrator",
+      source: agentName(t.agentId) ?? "Координатор",
     })),
     ...events
       .filter((e) => e.level === "error")

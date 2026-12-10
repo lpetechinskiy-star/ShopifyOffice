@@ -40,7 +40,7 @@ export async function webSearch(query: string, signal?: AbortSignal): Promise<Se
     throw new TaskError(`SearXNG недоступен: ${err instanceof Error ? err.message : String(err)}`, {
       retryable: true,
       code: "SEARCH_UNAVAILABLE",
-      hint: "Проверьте, что SearXNG запущен, или очистите адрес в Settings → Research.",
+      hint: "Проверьте, что SearXNG запущен, или очистите адрес в Настройки → Поиск.",
     });
   }
   if (res.status === 403) {

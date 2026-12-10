@@ -1,5 +1,6 @@
 "use server";
 
+import "@/lib/zod-ru";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -104,7 +105,7 @@ export async function proposeStoreChangeAction(reportId: string): Promise<Action
     if (!report || report.kind !== "store") return { ok: false, message: "Материалы магазина не найдены" };
     if (!report.taskId) return { ok: false, message: "У отчёта нет исходной задачи" };
     const existing = await db.approval.findFirst({ where: { status: "pending", actionType: "shopify_change", title: { endsWith: report.title } } });
-    if (existing) return { ok: false, message: "Этот черновик уже ждёт решения в Approval Center", id: existing.taskId ?? undefined };
+    if (existing) return { ok: false, message: "Этот черновик уже ждёт вашего решения", id: existing.taskId ?? undefined };
     const data = z
       .object({
         productTitle: z.string(),
@@ -125,7 +126,7 @@ export async function proposeStoreChangeAction(reportId: string): Promise<Action
       consequences: "Shopify не подключён: одобрение только фиксирует решение. Текст нужно вручную вставить в админке Shopify — приложение ничего не публикует.",
     });
     refresh();
-    return { ok: true, message: "Отправлено в Approval Center", id: approval.id };
+    return { ok: true, message: "Отправлено вам на решение", id: approval.id };
   } catch (err) {
     return fail(err, "Не удалось создать запрос на подтверждение");
   }

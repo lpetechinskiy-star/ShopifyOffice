@@ -101,9 +101,9 @@ export function FeedNotices({ feed }: { feed: OfficeFeed }) {
             >
               <FlaskConical className="size-3.5 shrink-0" />
               <span>
-                <b className="font-semibold">DEMO MODE.</b> Показаны
-                демонстрационные данные для просмотра анимаций. Они не из базы
-                данных и не являются результатами работы агентов.
+                <b className="font-semibold">Демо-режим.</b> Это примерные
+                данные, чтобы посмотреть анимации. Они не из базы и не
+                связаны с настоящей работой агентов.
               </span>
             </div>
           </motion.div>

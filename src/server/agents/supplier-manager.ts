@@ -130,7 +130,7 @@ export const supplierManager: TaskRunner<z.infer<typeof ProductTargetSchema>, un
         consequences: "Письмо уйдёт поставщику от вашего имени. Персональные и платёжные данные в письме не передаются. Приложение не отправляет его само — после одобрения вы отправляете его вручную.",
       });
       approvalIds.push(approval.id);
-      await ctx.log(`Подготовлено письмо поставщику — ждёт подтверждения в Approval Center`);
+      await ctx.log(`Подготовлено письмо поставщику — ждёт вашего решения`);
       i++;
     }
     return { supplierIds, approvalIds, drafts, productIds: products.map((p) => p.id) };

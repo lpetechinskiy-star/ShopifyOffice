@@ -12,7 +12,7 @@ import { CopyButton } from "@/components/common/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Advertising" };
+export const metadata: Metadata = { title: "Реклама" };
 
 const PLATFORM_LABEL: Record<string, string> = { tiktok: "TikTok", meta: "Meta Ads", instagram: "Instagram", youtube: "YouTube Shorts", ugc: "UGC" };
 
@@ -31,7 +31,7 @@ async function AdsContent() {
           <LaunchForm agentId="ad-strategist" productOptions={products} showText={false} showUrls={false} submitLabel="Подготовить концепции" />
         ) : (
           <p className="text-[13px] text-muted-foreground">
-            Сначала нужен товар в базе — найдите его в <Link href="/products" className="underline underline-offset-2">Product Research</Link> или импортируйте CSV.
+            Сначала нужен товар в базе — найдите его в разделе <Link href="/products" className="underline underline-offset-2">«Поиск товаров»</Link> или импортируйте CSV.
           </p>
         )}
       </Section>
@@ -108,7 +108,7 @@ async function AdsContent() {
 export default function AdvertisingPage() {
   return (
     <>
-      <PageHeader eyebrow="Advertising" title="Рекламные концепции" description="Hooks, сценарии коротких видео и тексты для TikTok и Meta Ads. Рекламные кабинеты не подключены — ничего не публикуется и не запускается." />
+      <PageHeader eyebrow="Реклама" title="Рекламные концепции" description="Хуки, сценарии коротких видео и тексты для TikTok и Meta Ads. Рекламные кабинеты не подключены — ничего не публикуется и не запускается." />
       <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
         <AdsContent />
       </Suspense>

@@ -2,11 +2,11 @@ export const PRODUCT_STATUSES = ["new", "researching", "promising", "rejected", 
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
 export const PRODUCT_STATUS_LABEL: Record<ProductStatus, string> = {
-  new: "New",
-  researching: "Researching",
-  promising: "Promising",
-  rejected: "Rejected",
-  approved_for_research: "Approved for Further Research",
+  new: "Новый",
+  researching: "Изучается",
+  promising: "Перспективный",
+  rejected: "Отклонён",
+  approved_for_research: "Одобрен для изучения",
 };
 
 export function isProductStatus(v: string): v is ProductStatus {

@@ -21,7 +21,7 @@ export interface IntegrationStatus {
 
 export function integrationStatuses(): IntegrationStatus[] {
   return [
-    { id: "email", label: "Отправка email", configured: false, note: "Не настроена: одобренные письма отправляются вручную из вашей почты." },
+    { id: "email", label: "Отправка писем", configured: false, note: "Не настроена: одобренные письма отправляются вручную из вашей почты." },
     { id: "shopify", label: "Shopify Admin API", configured: false, note: "Не подключён: изменения магазина применяются вручную в админке Shopify." },
     { id: "ads", label: "Рекламные кабинеты", configured: false, note: "Не подключены: реклама никогда не запускается автоматически." },
     { id: "payments", label: "Платежи", configured: false, note: "Не поддерживаются: приложение не совершает покупок и оплат." },

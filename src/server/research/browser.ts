@@ -59,7 +59,7 @@ async function getBrowser(): Promise<Browser> {
       });
     } catch (err) {
       browserPromise = null;
-      throw new TaskError(`Не удалось запустить headless Chromium: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`, {
+      throw new TaskError(`Не удалось запустить Chromium: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`, {
         retryable: false,
         code: "BROWSER_MISSING",
         hint: "Установите браузер для Playwright: npx playwright install chromium",

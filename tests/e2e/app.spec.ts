@@ -20,7 +20,7 @@ test.describe("Shopify AI Command Center", () => {
     }
     const screen = main.getByTestId("wall-screen").filter({ visible: true });
     await expect(screen).toContainText("Активных задач нет");
-    await expect(screen).not.toContainText("DEMO");
+    await expect(screen).not.toContainText("ДЕМО");
   });
 
   test("clicking a workstation opens the agent page", async ({ page }) => {
@@ -80,7 +80,7 @@ test.describe("Shopify AI Command Center", () => {
     await expect(page.locator("main").getByTestId("ai-office")).toBeVisible();
     await page.locator("main").getByTestId("demo-toggle").click();
     await expect(page.getByTestId("demo-banner")).toBeVisible();
-    await expect(page.getByTestId("wall-screen").filter({ visible: true })).toContainText("DEMO");
+    await expect(page.getByTestId("wall-screen").filter({ visible: true })).toContainText("ДЕМО");
     await expect(page.getByTestId("workstation-product-hunter")).toHaveAttribute("data-activity", "working");
     await page.getByTestId("demo-toggle").click();
     await expect(page.getByTestId("demo-banner")).toBeHidden();
@@ -130,7 +130,7 @@ test.describe("Shopify AI Command Center", () => {
 
     page.once("dialog", (d) => void d.accept());
     await page.locator("main").getByTestId("cancel-task").click();
-    await expect(page.locator("main").getByText("Cancelled").first()).toBeVisible();
+    await expect(page.locator("main").getByText("Отменена").first()).toBeVisible();
 
     await page.goto("/tasks");
     await expect(page.locator("main").getByTestId("tasks-table")).toBeVisible();
@@ -165,7 +165,7 @@ test.describe("Shopify AI Command Center", () => {
 
   test("agent page shows the real system prompt", async ({ page }) => {
     await page.goto("/agents/store-manager");
-    await expect(page.locator("main").getByTestId("system-prompt")).toContainText("Store Manager");
+    await expect(page.locator("main").getByTestId("system-prompt")).toContainText("управляющий магазином");
     const main = page.locator("main");
     await expect(main.getByTestId("launch-store-manager").or(main.getByText("Этому агенту нужен товар")).first()).toBeVisible();
   });

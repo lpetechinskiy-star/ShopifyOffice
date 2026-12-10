@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Product Research" };
+export const metadata: Metadata = { title: "Поиск товаров" };
 
 const SORT_OPTIONS = [
   { value: "score", label: "По оценке" },
@@ -140,7 +140,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pro
         <EmptyState
           icon={PackageSearch}
           title={total === 0 ? "Товаров пока нет" : "Ничего не найдено"}
-          description={total === 0 ? "Запустите поиск ниже, создайте миссию на Overview или импортируйте CSV. Товары появятся только из реальных результатов агентов или ваших данных." : "Измените фильтры или поисковый запрос."}
+          description={total === 0 ? "Запустите поиск ниже, создайте миссию на главной или импортируйте CSV. Товары появятся только из реальных результатов агентов или ваших данных." : "Измените фильтры или поисковый запрос."}
         />
       ) : f.view === "table" ? (
         <ProductTable products={products} />
@@ -160,9 +160,9 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
     <>
       <PageHeader
         ambient
-        eyebrow="Product Research"
+        eyebrow="Поиск товаров"
         title="Исследование товаров"
-        description="Кандидаты от Product Hunter и ваши импортированные товары. Оценка 0–100: 70% — критерии модели, 30% — подтверждающие источники; без источников не выше 60."
+        description="Кандидаты от Mira и ваши импортированные товары. Оценка 0–100: 70% — критерии модели, 30% — подтверждающие источники; без источников не выше 60."
         actions={
           <>
             <Button asChild variant="outline" size="sm"><DownloadLink href="/api/export/products?format=csv"><Download /> CSV</DownloadLink></Button>

@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Suppliers" };
+export const metadata: Metadata = { title: "Поставщики" };
 
 const VERIFICATION_LABEL: Record<string, string> = { not_verified: "Не проверен", contacted: "Связались", verified_by_user: "Проверен вами", rejected: "Отклонён" };
 
@@ -31,8 +31,8 @@ async function SuppliersContent() {
   return (
     <>
       <div className="mb-5 grid gap-3 lg:grid-cols-2">
-        <Section title="Найти поставщиков" description="Kai изучает доступные страницы поставщиков (по ссылкам или через ваш SearXNG). Письма готовятся только для подтверждения в Approval Center.">
-          <LaunchForm agentId="supplier-manager" productOptions={products} textLabel="или название товара" textPlaceholder="Например: self-cleaning pet brush" submitLabel="Искать поставщиков" />
+        <Section title="Найти поставщиков" description="Kai изучает доступные страницы поставщиков (по ссылкам или через ваш SearXNG). Письма только готовятся: отправить их можете лишь вы, в разделе «Ждут решения».">
+          <LaunchForm agentId="supplier-manager" productOptions={products} textLabel="или название товара" textPlaceholder="По-английски, например: self-cleaning pet brush" submitLabel="Искать поставщиков" />
         </Section>
         <Section title="Импорт CSV" description="Ваши прайсы и контакты. Данные помечаются как «CSV, не проверено».">
           <CsvImport kind="suppliers" columns="name, product, url, unit_price, shipping_cost, moq, shipping_days_min, shipping_days_max" />
@@ -97,7 +97,7 @@ export default function SuppliersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Suppliers"
+        eyebrow="Поставщики"
         title="Поставщики"
         description="Предварительная проверка по открытым данным. Ни один поставщик не считается надёжным без вашей проверки; никаких покупок и передачи личных или платёжных данных."
         actions={

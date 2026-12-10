@@ -71,7 +71,7 @@ function Headline({ snapshot }: { snapshot: OfficeSnapshot | null }) {
   return (
     <div className="min-w-0">
       <div className="mb-3 flex items-center gap-2 text-[11.5px] tracking-[0.14em] text-muted-foreground/70 uppercase">
-        <span>Overview</span>
+        <span>Главная</span>
         <span className="h-px w-6 bg-white/15" aria-hidden />
         <span suppressHydrationWarning>{today}</span>
       </div>
@@ -116,7 +116,7 @@ function Metric({
         {label}
         {demo && (
           <span className="rounded-[3px] bg-status-approval/15 px-1 text-[9px] font-semibold tracking-wider text-status-approval">
-            DEMO
+            ДЕМО
           </span>
         )}
       </div>
@@ -186,7 +186,7 @@ function MetricStrip({ snapshot }: { snapshot: OfficeSnapshot }) {
         id="approvals"
         label="Ждут решения"
         value={snapshot.screen.pendingApprovals}
-        note="подтверждения в Approval Center"
+        note="ждут вашего решения"
         tone="warn"
         demo={snapshot.demo}
       />
@@ -342,7 +342,7 @@ function Activity({ snapshot }: { snapshot: OfficeSnapshot }) {
       id: `t-${t.id}`,
       kind: "done" as const,
       title: t.title,
-      meta: t.agentName ?? "Orchestrator",
+      meta: t.agentName ?? "Координатор",
       at: t.completedAt ?? t.createdAt,
       href: `/tasks/${t.id}`,
     })),

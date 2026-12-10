@@ -83,7 +83,7 @@ export async function createWorkflowFromGoal(raw: MissionInput) {
       maxAttempts: step.agentId ? undefined : 2,
       dependsOn: step.dependsOn.map((k) => {
         const id = ids.get(k);
-        if (!id) throw new Error(`Plan error: unknown dependency ${k}`);
+        if (!id) throw new Error(`Ошибка плана: неизвестная зависимость ${k}`);
         return id;
       }),
     });

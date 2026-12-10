@@ -20,7 +20,7 @@ const Input = ProductTargetSchema.extend({
 export const profitAnalyst: TaskRunner<z.infer<typeof Input>, unknown> = {
   kind: "profit-analyst.calculate",
   agentId: "profit-analyst",
-  label: "Unit economics",
+  label: "Юнит-экономика",
   needsLlm: false,
   inputSchema: Input,
   async run(ctx, input) {
@@ -58,12 +58,12 @@ export const profitAnalyst: TaskRunner<z.infer<typeof Input>, unknown> = {
         fees: "settings",
       };
       const summary = result.complete
-        ? `Чистая прибыль на заказ $${result.netProfit}, маржа ${Math.round((result.netMargin ?? 0) * 100)}%, break-even CPA $${result.breakEvenCpa}.`
+        ? `Чистая прибыль на заказ $${result.netProfit}, маржа ${Math.round((result.netMargin ?? 0) * 100)}%, CPA безубыточности $${result.breakEvenCpa}.`
         : `Недостаточно данных для полного расчёта. Не хватает: ${result.missing.map((m) => m.label).join(", ")}.`;
       const report = await db.report.create({
         data: {
           kind: "profit",
-          title: `Unit economics: ${product.name}`,
+          title: `Юнит-экономика: ${product.name}`,
           summary,
           data: JSON.stringify({ input: base, result, scenarios, provenance, supplier: cheapest ? { id: cheapest.id, name: cheapest.name } : null }),
           productId: product.id,

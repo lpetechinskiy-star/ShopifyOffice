@@ -16,7 +16,7 @@ import { aiFields, browserFields, financeFields, searchFields, workerFields } fr
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "Настройки" };
 
 const EXPORTS = [
   { type: "tasks", label: "Задачи" },
@@ -42,13 +42,13 @@ async function SettingsContent() {
         <Section title="Worker и очередь" description="Фоновый процесс, который выполняет задачи агентов.">
           <SettingsForm group="worker" fields={workerFields(settings.worker)} columns={1} />
         </Section>
-        <Section title="Браузер" description="Playwright открывает только публичные страницы. CAPTCHA, авторизация, paywall и запреты robots.txt не обходятся — такие источники помечаются как недоступные.">
+        <Section title="Браузер" description="Playwright открывает только публичные страницы. CAPTCHA, авторизация, платный доступ и запреты robots.txt не обходятся — такие источники помечаются как недоступные.">
           <SettingsForm group="browser" fields={browserFields(settings.browser)} />
         </Section>
         <Section title="Поиск" description="Без поискового сервиса агенты работают по вашим ссылкам и CSV. Платные поисковые API не используются.">
           <SettingsForm group="search" fields={searchFields(settings.search)} />
         </Section>
-        <Section title="Финансовые допущения" description="Используются Profit Analyst и калькулятором. Пустое поле = «неизвестно», а не ноль.">
+        <Section title="Финансовые допущения" description="Используются агентом Felix и калькулятором. Пустое поле = «неизвестно», а не ноль.">
           <SettingsForm group="finance" fields={financeFields(settings.finance)} columns={3} />
         </Section>
       </div>
@@ -99,7 +99,7 @@ async function SettingsContent() {
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Настройки" description="Параметры модели, очереди, браузера и расчётов. Всё хранится в локальной SQLite." />
+      <PageHeader eyebrow="Настройки" title="Настройки" description="Параметры модели, очереди, браузера и расчётов. Всё хранится в локальной SQLite." />
       <Suspense fallback={<Skeleton className="h-[600px] rounded-xl" />}>
         <SettingsContent />
       </Suspense>

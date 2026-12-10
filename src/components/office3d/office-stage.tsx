@@ -384,7 +384,7 @@ export function OfficeStage({
   return (
     <section
       ref={section}
-      aria-label="AI Office"
+      aria-label="Офис"
       data-testid="ai-office"
       data-render={render.mode === "webgl" ? render.quality.tier : render.mode}
       className="@container relative overflow-hidden rounded-[22px] border border-white/[0.06] bg-[#0e0d0c] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"

@@ -122,7 +122,7 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
       throw new TaskError(`Модель не ответила за ${Math.round(req.timeoutMs / 1000)} с`, {
         retryable: true,
         code: "LLM_TIMEOUT",
-        hint: "Увеличьте тайм-аут в Settings → AI или выберите модель поменьше.",
+        hint: "Увеличьте тайм-аут в Настройки → AI или выберите модель поменьше.",
       });
     }
     throw unavailable(err instanceof Error ? err.message : String(err));
@@ -131,7 +131,7 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
     throw new TaskError(`Модель «${req.model}» не найдена в Ollama`, {
       retryable: false,
       code: "MODEL_MISSING",
-      hint: `Загрузите её: ollama pull ${req.model} — или выберите другую модель в Settings → AI.`,
+      hint: `Загрузите её: ollama pull ${req.model} — или выберите другую модель в Настройки → AI.`,
     });
   }
   if (!res.ok) {

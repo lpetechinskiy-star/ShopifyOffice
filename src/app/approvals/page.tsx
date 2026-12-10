@@ -14,7 +14,7 @@ import { ApprovalStatusBadge } from "@/components/approvals/approval-status";
 import { LiveRefresh } from "@/components/common/live-refresh";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Approval Center" };
+export const metadata: Metadata = { title: "Ждут решения" };
 
 async function ApprovalsContent() {
   const { pending, history } = await getApprovals();
@@ -80,7 +80,7 @@ export default function ApprovalsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Approval Center"
+        eyebrow="Ждут решения"
         title="Подтверждение действий"
         description="Любое внешнее действие — письмо, изменение магазина, реклама, оплата — выполняется только после вашего решения. Решение привязано к хешу содержимого."
       />

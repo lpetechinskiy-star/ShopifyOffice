@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Tasks & Reports" };
+export const metadata: Metadata = { title: "Задачи и отчёты" };
 
 const VIEWS = [
   { value: "top", label: "Миссии и отдельные задачи" },
@@ -53,7 +53,7 @@ async function TaskTable({ searchParams }: { searchParams: PageProps<"/tasks">["
           <Input name="q" defaultValue={filters.q} placeholder="Поиск по названию" className="h-8 w-64 pl-8 text-[13px]" />
         </div>
         <FilterSelect name="view" label="Вид" defaultValue={filters.view} options={VIEWS} />
-        <FilterSelect name="agent" label="Агент" defaultValue={filters.agent} options={[{ value: "", label: "Все агенты" }, { value: "orchestrator", label: "Orchestrator" }, ...AGENTS.map((a) => ({ value: a.id, label: `${a.name} · ${a.role}` }))]} />
+        <FilterSelect name="agent" label="Агент" defaultValue={filters.agent} options={[{ value: "", label: "Все агенты" }, { value: "orchestrator", label: "Координатор" }, ...AGENTS.map((a) => ({ value: a.id, label: `${a.name} · ${a.role}` }))]} />
         <FilterSelect name="status" label="Статус" defaultValue={filters.status} options={[{ value: "", label: "Все статусы" }, ...TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABEL[s] }))]} />
         <Button type="submit" size="sm" variant="secondary">
           Применить
@@ -119,7 +119,7 @@ export default function TasksPage({ searchParams }: PageProps<"/tasks">) {
   return (
     <>
       <PageHeader
-        eyebrow="Tasks & Reports"
+        eyebrow="Задачи и отчёты"
         title="Задачи и отчёты"
         description="Очередь, история и логи. Миссия — это план оркестратора: шаги выполняются по зависимостям, не больше двух одновременно."
         actions={

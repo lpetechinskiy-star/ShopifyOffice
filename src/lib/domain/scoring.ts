@@ -12,7 +12,7 @@ export const CRITERION_LABEL: Record<Criterion, string> = {
   problemSolving: "Решает проблему",
   wowEffect: "Wow-эффект",
   audienceClarity: "Понятная аудитория",
-  evergreen: "Evergreen",
+  evergreen: "Спрос круглый год",
   demoability: "Демонстрируемость",
 };
 

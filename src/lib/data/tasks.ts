@@ -13,13 +13,13 @@ export const TASK_KIND_LABEL: Record<string, string> = {
   "market-analyst.analyze": "Анализ рынка",
   "supplier-manager.find": "Поставщики",
   "ad-strategist.concepts": "Реклама",
-  "profit-analyst.calculate": "Unit economics",
+  "profit-analyst.calculate": "Юнит-экономика",
   "store-manager.plan": "Магазин",
   "approval.execute": "Подтверждение",
 };
 
 export function agentName(id: string | null): string {
-  return id ? (getAgentDefinition(id)?.name ?? id) : "Orchestrator";
+  return id ? (getAgentDefinition(id)?.name ?? id) : "Координатор";
 }
 
 export interface TaskFilters {

@@ -11,14 +11,14 @@ import { LaunchForm } from "@/components/agents/launch-form";
 import { MarketReportView } from "@/components/reports/market-report";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Market Intelligence" };
+export const metadata: Metadata = { title: "Анализ рынка" };
 
 async function MarketContent() {
   const { reports, products } = await getReports("market");
   return (
     <>
       <Section className="mb-5" title="Новый анализ рынка" description="Theo читает доступные страницы (ваши ссылки, результаты SearXNG) и отделяет факты от оценок. Закрытые страницы, CAPTCHA и запреты robots.txt не обходятся.">
-        <LaunchForm agentId="market-analyst" productOptions={products} textLabel="или ниша / товар" textPlaceholder="Например: posture corrector for office workers" submitLabel="Анализировать рынок" />
+        <LaunchForm agentId="market-analyst" productOptions={products} textLabel="или ниша / товар" textPlaceholder="По-английски, например: posture corrector for office workers" submitLabel="Анализировать рынок" />
       </Section>
       {reports.length === 0 ? (
         <EmptyState icon={Globe2} title="Отчётов по рынку пока нет" description="Запустите анализ выше или поручите его из карточки товара. Отчёт появится здесь после выполнения задачи worker-ом." />
@@ -51,7 +51,7 @@ async function MarketContent() {
 export default function MarketPage() {
   return (
     <>
-      <PageHeader ambient eyebrow="Market Intelligence" title="Анализ рынка США" description="Спрос, конкуренты, цены, жалобы и насыщенность ниши. У каждого вывода — основание: факт из источника, оценка или гипотеза." />
+      <PageHeader ambient eyebrow="Анализ рынка" title="Анализ рынка США" description="Спрос, конкуренты, цены, жалобы и насыщенность ниши. У каждого вывода — основание: факт из источника, оценка или гипотеза." />
       <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
         <MarketContent />
       </Suspense>

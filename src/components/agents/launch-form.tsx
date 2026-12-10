@@ -74,7 +74,7 @@ export function LaunchForm({
       {showStoreUrl && (
         <label className="block">
           <span className="mb-1 block text-[12px] text-muted-foreground">Адрес вашего магазина (публичные страницы, необязательно)</span>
-          <Input name="storeUrl" placeholder="https://your-store.myshopify.com" className="font-mono text-[12px]" />
+          <Input name="storeUrl" placeholder="https://….myshopify.com" className="font-mono text-[12px]" />
         </label>
       )}
       <div className="flex flex-wrap items-center gap-2">

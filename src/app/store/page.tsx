@@ -13,7 +13,7 @@ import { LaunchForm } from "@/components/agents/launch-form";
 import { StorePlanView } from "@/components/reports/store-plan";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Store Management" };
+export const metadata: Metadata = { title: "Магазин" };
 
 async function StoreContent() {
   const { reports, products } = await getReports("store");
@@ -25,7 +25,7 @@ async function StoreContent() {
             <LaunchForm agentId="store-manager" productOptions={products} showText={false} showUrls={false} showStoreUrl submitLabel="Подготовить материалы" />
           ) : (
             <p className="text-[13px] text-muted-foreground">
-              Сначала добавьте товар в <Link href="/products" className="underline underline-offset-2">Product Research</Link>.
+              Сначала добавьте товар в разделе <Link href="/products" className="underline underline-offset-2">«Поиск товаров»</Link>.
             </p>
           )}
         </Section>
@@ -35,14 +35,14 @@ async function StoreContent() {
             <div>
               <div className="font-medium">Не подключён</div>
               <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-                Приложение не имеет доступа к Shopify Admin API и не изменяет магазин. Черновик можно отправить в Approval Center — после одобрения вы применяете его вручную.
+                Приложение не имеет доступа к Shopify Admin API и не изменяет магазин. Черновик можно отправить вам на решение — после одобрения вы применяете его вручную.
               </p>
             </div>
           </div>
         </Section>
       </div>
       {reports.length === 0 ? (
-        <EmptyState icon={Store} title="Материалов пока нет" description="После выполнения задачи Store Manager здесь появятся карточка товара, FAQ, элементы доверия и чек-лист запуска." />
+        <EmptyState icon={Store} title="Материалов пока нет" description="Когда Nora закончит задачу, здесь появятся карточка товара, FAQ, элементы доверия и чек-лист запуска." />
       ) : (
         <div className="space-y-4" data-testid="store-reports">
           {reports.map((r, i) => (
@@ -54,7 +54,7 @@ async function StoreContent() {
                 <span className="flex flex-wrap items-center gap-2">
                   {r.taskId && <Link href={`/tasks/${r.taskId}`} className="text-[12.5px] underline underline-offset-2">Задача</Link>}
                   <ActionButton action={proposeStoreChangeAction.bind(null, r.id)} testId="propose-store-change">
-                    В Approval Center
+                    На решение
                   </ActionButton>
                 </span>
               }
@@ -78,7 +78,7 @@ async function StoreContent() {
 export default function StorePage() {
   return (
     <>
-      <PageHeader eyebrow="Store Management" title="Управление магазином" description="Черновики карточек, FAQ, чек-лист запуска и рекомендации по конверсии. Любые изменения магазина — только через Approval Center и вручную." />
+      <PageHeader eyebrow="Магазин" title="Управление магазином" description="Черновики карточек, FAQ, чек-лист запуска и рекомендации по конверсии. Магазин меняете только вы, вручную, после решения в разделе «Ждут решения»." />
       <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
         <StoreContent />
       </Suspense>

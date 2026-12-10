@@ -10,7 +10,7 @@ export const INTENT_LABEL: Record<Intent, string> = {
   market_analysis: "Анализ рынка",
   supplier_search: "Поиск поставщиков",
   ad_strategy: "Рекламная стратегия",
-  profit: "Unit economics",
+  profit: "Юнит-экономика",
   store: "Подготовка магазина",
 };
 
@@ -52,7 +52,7 @@ export function buildPlan(intent: Intent, p: PlanParams): PlanStep[] {
         { key: "market", kind: "market-analyst.analyze", agentId: "market-analyst", title: "Анализ рынка лучших кандидатов", dependsOn: ["hunt"], input: { topN: p.topN } },
         { key: "suppliers", kind: "supplier-manager.find", agentId: "supplier-manager", title: "Поиск поставщиков", dependsOn: ["market"], input: { topN: p.topN } },
         { key: "ads", kind: "ad-strategist.concepts", agentId: "ad-strategist", title: "Рекламные концепции", dependsOn: ["market"], input: { topN: p.topN } },
-        { key: "profit", kind: "profit-analyst.calculate", agentId: "profit-analyst", title: "Unit economics", dependsOn: ["suppliers"], input: { topN: p.topN } },
+        { key: "profit", kind: "profit-analyst.calculate", agentId: "profit-analyst", title: "Юнит-экономика", dependsOn: ["suppliers"], input: { topN: p.topN } },
         { key: "store", kind: "store-manager.plan", agentId: "store-manager", title: "Материалы для магазина", dependsOn: ["market", "ads"], input: { topN: p.topN } },
         report(["hunt", "market", "suppliers", "ads", "profit", "store"]),
       ];
@@ -64,7 +64,7 @@ export function buildPlan(intent: Intent, p: PlanParams): PlanStep[] {
     case "supplier_search":
       return [
         { key: "suppliers", kind: "supplier-manager.find", agentId: "supplier-manager", title: "Поиск поставщиков", dependsOn: [], input: target },
-        { key: "profit", kind: "profit-analyst.calculate", agentId: "profit-analyst", title: "Unit economics", dependsOn: ["suppliers"], input: { topN: p.topN } },
+        { key: "profit", kind: "profit-analyst.calculate", agentId: "profit-analyst", title: "Юнит-экономика", dependsOn: ["suppliers"], input: { topN: p.topN } },
         report(["suppliers", "profit"]),
       ];
     case "ad_strategy":
@@ -74,7 +74,7 @@ export function buildPlan(intent: Intent, p: PlanParams): PlanStep[] {
       ];
     case "profit":
       return [
-        { key: "profit", kind: "profit-analyst.calculate", agentId: "profit-analyst", title: "Unit economics", dependsOn: [], input: target },
+        { key: "profit", kind: "profit-analyst.calculate", agentId: "profit-analyst", title: "Юнит-экономика", dependsOn: [], input: target },
         report(["profit"]),
       ];
     case "store":

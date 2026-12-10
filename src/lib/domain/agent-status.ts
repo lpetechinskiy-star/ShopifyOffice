@@ -10,12 +10,12 @@ export const AgentActivitySchema = z.enum(AGENT_ACTIVITIES);
 export type AgentActivity = z.infer<typeof AgentActivitySchema>;
 
 export const AGENT_ACTIVITY_LABEL: Record<AgentActivity, string> = {
-  working: "Working",
-  waiting_approval: "Waiting Approval",
-  queued: "Queued",
-  error: "Needs attention",
-  idle: "Idle",
-  disabled: "Disabled",
+  working: "Работает",
+  waiting_approval: "Ждёт решения",
+  queued: "В очереди",
+  error: "Нужна помощь",
+  idle: "Свободен",
+  disabled: "Выключен",
 };
 
 export interface AgentActivityInput {

@@ -14,14 +14,14 @@ const INTENT_OPTIONS = [
   { value: "market_analysis", label: "Анализ рынка" },
   { value: "supplier_search", label: "Поиск поставщиков" },
   { value: "ad_strategy", label: "Рекламная стратегия" },
-  { value: "profit", label: "Unit economics" },
+  { value: "profit", label: "Юнит-экономика" },
   { value: "store", label: "Подготовка магазина" },
 ];
 
 const EXAMPLES = [
-  "Найди 3 evergreen-товара для дома для рынка США",
+  "Найди 3 товара для дома с круглогодичным спросом для рынка США",
   "Проанализируй рынок портативных блендеров",
-  "Посчитай unit economics для LED-зеркала",
+  "Посчитай юнит-экономику LED-зеркала",
 ];
 
 const initial: MissionState = {

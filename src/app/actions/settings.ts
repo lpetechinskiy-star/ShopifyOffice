@@ -1,5 +1,6 @@
 "use server";
 
+import "@/lib/zod-ru";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -102,7 +103,7 @@ export async function saveCalculationAction(raw: unknown): Promise<{ ok: boolean
         kind: "profit",
         title: `Расчёт: ${title}`,
         summary: result.complete
-          ? `Чистая прибыль на заказ $${result.netProfit}, break-even CPA $${result.breakEvenCpa}.`
+          ? `Чистая прибыль на заказ $${result.netProfit}, CPA безубыточности $${result.breakEvenCpa}.`
           : `Неполный расчёт: не хватает ${result.missing.map((m) => m.label).join(", ")}.`,
         data: JSON.stringify({ input, result, scenarios: [], provenance, manual: true }),
         productId,

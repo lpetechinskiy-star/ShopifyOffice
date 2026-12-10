@@ -11,15 +11,32 @@ import { formatRelative } from "@/lib/format";
 import type { HealthState } from "@/lib/domain/health";
 
 const STATE_LABEL: Record<HealthState, string> = {
-  ok: "OK",
+  ok: "Работает",
   warning: "Внимание",
-  offline: "Offline",
+  offline: "Не отвечает",
   error: "Ошибка",
-  not_configured: "Not configured",
+  not_configured: "Не настроено",
+};
+
+const DETAIL_LABEL: Record<string, string> = {
+  file: "файл",
+  sizeKb: "размер, КБ",
+  error: "ошибка",
+  url: "адрес",
+  version: "версия",
+  models: "модели",
+  pid: "процесс",
+  lastBeatAt: "последний сигнал",
+  running: "задач в работе",
+  maxConcurrent: "слотов",
+  browserLaunched: "браузер открыт",
+  browserPages: "страниц",
+  path: "путь",
 };
 
 function DetailValue({ value }: { value: unknown }) {
   if (Array.isArray(value)) return <>{value.length ? value.join(", ") : "—"}</>;
+  if (typeof value === "boolean") return <>{value ? "да" : "нет"}</>;
   return <>{String(value)}</>;
 }
 
@@ -59,7 +76,7 @@ export function SystemPanel() {
                   <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
                     {Object.entries(c.details).map(([k, v]) => (
                       <div key={k} className="contents">
-                        <dt>{k}</dt>
+                        <dt>{DETAIL_LABEL[k] ?? k}</dt>
                         <dd className="break-all text-foreground/70">
                           <DetailValue value={v} />
                         </dd>

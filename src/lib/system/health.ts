@@ -18,7 +18,7 @@ export async function checkDatabase(): Promise<ComponentHealth> {
     const tables = await db.$queryRawUnsafe<{ name: string }[]>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Agent', 'Task', 'Approval')",
     );
-    if (tables.length < 3) throw new Error("no such table: schema not applied");
+    if (tables.length < 3) throw new Error("нет таблиц: схема не применена");
     const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
     return {
       id: "database",
@@ -66,7 +66,7 @@ export async function checkOllama(): Promise<ComponentHealth> {
       signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS),
       cache: "no-store",
     });
-    if (!tagsRes.ok) throw new Error(`HTTP ${tagsRes.status} on /api/tags`);
+    if (!tagsRes.ok) throw new Error(`HTTP ${tagsRes.status} на /api/tags`);
     const { models } = OllamaTagsSchema.parse(await tagsRes.json());
     const names = models.map((m) => m.name);
 
@@ -95,7 +95,7 @@ export async function checkOllama(): Promise<ComponentHealth> {
       state: "offline",
       summary: "Не запущена",
       hint: "Установите Ollama с ollama.com и запустите приложение (или `ollama serve`).",
-      details: { url: base, error: message.slice(0, 200) },
+      details: { url: base, error: message === "fetch failed" ? "нет соединения" : message.slice(0, 200) },
     };
   }
   ollamaCache = { at: Date.now(), value };
@@ -197,7 +197,7 @@ export async function checkBrowser(): Promise<ComponentHealth> {
     /* settings unavailable: report installation only */
   }
   if (!enabled) {
-    return { id: "browser", label: "Playwright", state: "warning", summary: "Отключён в настройках", hint: "Settings → Браузер" };
+    return { id: "browser", label: "Playwright", state: "warning", summary: "Отключён в настройках", hint: "Настройки → Браузер" };
   }
   const beat = await db.workerHeartbeat.findUnique({ where: { id: "main" } }).catch(() => null);
   const info = beat && Date.now() - beat.lastBeatAt.getTime() <= WORKER_HEARTBEAT_STALE_MS ? parseWorkerInfo(beat.info) : null;
@@ -205,7 +205,7 @@ export async function checkBrowser(): Promise<ComponentHealth> {
     id: "browser",
     label: "Playwright",
     state: "ok",
-    summary: info?.browserLaunched ? `Открыт · страниц: ${info.browserPages}` : "Готов · headless",
+    summary: info?.browserLaunched ? `Открыт · страниц: ${info.browserPages}` : "Готов · без окна",
     details: { path: installed.path },
   };
 }

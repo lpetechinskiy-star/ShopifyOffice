@@ -15,8 +15,8 @@ export function ResultTable({ r }: { r: UnitEconomicsResult }) {
     ["Налоги", money(r.taxes === null ? null : -r.taxes)],
     ["Чистая прибыль", money(r.netProfit), true],
     ["Чистая маржа", pct(r.netMargin)],
-    ["Break-even CPA", money(r.breakEvenCpa), true],
-    ["Break-even ROAS", r.breakEvenRoas === null ? "—" : `${r.breakEvenRoas}×`],
+    ["CPA безубыточности", money(r.breakEvenCpa), true],
+    ["ROAS безубыточности", r.breakEvenRoas === null ? "—" : `${r.breakEvenRoas}×`],
   ];
   return (
     <div>

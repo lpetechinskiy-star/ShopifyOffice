@@ -32,7 +32,7 @@ export function aiFields(a: AppSettings["ai"], installed: { name: string; parame
 
 export function browserFields(b: AppSettings["browser"]): SettingsField[] {
   return [
-    { name: "enabled", label: "Разрешить Playwright (headless Chromium) для страниц, которые не отдаются обычным HTTP", type: "checkbox", value: b.enabled },
+    { name: "enabled", label: "Разрешить Playwright (Chromium без окна) для страниц, которые не отдаются обычным HTTP", type: "checkbox", value: b.enabled },
     { name: "maxConcurrentPages", label: "Страниц одновременно", type: "number", value: b.maxConcurrentPages, min: 1, max: 4 },
     { name: "pageTimeoutSec", label: "Тайм-аут страницы", type: "number", value: b.pageTimeoutSec, min: 5, max: 120, suffix: "с" },
     { name: "perHostDelayMs", label: "Пауза между запросами к одному сайту", type: "number", value: b.perHostDelayMs, min: 1000, max: 60000, step: 500, suffix: "мс", hint: "Вежливый темп: не меньше 1 секунды" },

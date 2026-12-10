@@ -1,3 +1,4 @@
+import "@/lib/zod-ru";
 import { z } from "zod";
 
 /** Validation for user-editable per-agent settings (shared by form and server). */

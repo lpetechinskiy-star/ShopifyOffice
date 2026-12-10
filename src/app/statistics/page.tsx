@@ -13,7 +13,7 @@ import { CountBars } from "@/components/statistics/count-bars";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Statistics" };
+export const metadata: Metadata = { title: "Статистика" };
 
 const METHOD_LABEL: Record<string, string> = { search: "Поиск", manual_url: "Ваша ссылка", browser: "Playwright", csv_import: "CSV", manual: "Вручную", llm: "LLM", keywords: "Ключевые слова" };
 
@@ -109,7 +109,7 @@ async function StatisticsContent() {
             <p className="mt-3 text-[12px] text-muted-foreground">Способ получения: {s.sourceMethods.map((m) => `${METHOD_LABEL[m.key] ?? m.key} ${m.value}`).join(" · ")}</p>
           )}
         </Section>
-        <Section title="Подтверждения" description="Решения в Approval Center">
+        <Section title="Подтверждения" description="Ваши решения по действиям агентов">
           <CountBars
             items={[
               { key: "pending", label: "Ждут решения", value: pendingApprovals },
@@ -119,7 +119,7 @@ async function StatisticsContent() {
             ]}
             empty="Запросов на подтверждение не было"
           />
-          {pendingApprovals > 0 && <Link href="/approvals" className="mt-3 inline-block text-[12.5px] underline underline-offset-2">Открыть Approval Center</Link>}
+          {pendingApprovals > 0 && <Link href="/approvals" className="mt-3 inline-block text-[12.5px] underline underline-offset-2">Открыть «Ждут решения»</Link>}
         </Section>
       </div>
     </div>
@@ -130,7 +130,7 @@ export default function StatisticsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Statistics"
+        eyebrow="Статистика"
         title="Статистика"
         description="Все показатели считаются из SQLite при открытии страницы. Нет данных — нет цифр."
         actions={

@@ -81,11 +81,11 @@ export function CommandBoard({
             <span className="relative size-1.5 rounded-full bg-status-working" />
           </span>
           <span className="text-[11px] font-medium tracking-[0.14em] uppercase">
-            Command Board
+            Табло команды
           </span>
           {demo && (
             <span className="rounded-[3px] bg-status-approval px-1.5 py-px text-[9px] font-semibold tracking-wider text-black/80">
-              DEMO
+              ДЕМО
             </span>
           )}
         </div>

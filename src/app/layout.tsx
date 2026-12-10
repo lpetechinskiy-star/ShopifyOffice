@@ -9,7 +9,7 @@ import "@fontsource-variable/inter-tight";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Shopify AI Command Center", template: "%s · AI Command Center" },
+  title: { default: "Shopify AI · Командный центр", template: "%s · Shopify AI" },
   description: "Локальный центр управления Shopify-бизнесом с шестью AI-агентами.",
 };
 

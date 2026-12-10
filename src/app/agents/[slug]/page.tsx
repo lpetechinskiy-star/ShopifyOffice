@@ -91,7 +91,6 @@ function Tools({ def }: { def: AgentDefinition }) {
             <li key={t} className="flex items-center justify-between gap-3 text-[12.5px]">
               <span className="min-w-0">
                 <span className="block truncate">{tool.label}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">{t}</span>
               </span>
             </li>
           );
@@ -246,13 +245,13 @@ async function AgentLiveData({ def }: { def: AgentDefinition }) {
                 showUrls={isHunter || def.id === "market-analyst" || def.id === "supplier-manager"}
                 showStoreUrl={def.id === "store-manager"}
                 textLabel={isHunter ? "Ниша или запрос" : "или название товара"}
-                textPlaceholder={isHunter ? "Например: pet grooming tools" : "Например: posture corrector"}
+                textPlaceholder={isHunter ? "По-английски, например: pet grooming tools" : "По-английски, например: posture corrector"}
                 submitLabel="Запустить"
                 compact
               />
             ) : (
               <p className="text-[12.5px] text-muted-foreground">
-                Этому агенту нужен товар из базы. Сначала найдите товары в <Link href="/products" className="underline underline-offset-2">Product Research</Link>.
+                Этому агенту нужен товар из базы. Сначала найдите товары в разделе <Link href="/products" className="underline underline-offset-2">«Поиск товаров»</Link>.
               </p>
             )}
           </Section>

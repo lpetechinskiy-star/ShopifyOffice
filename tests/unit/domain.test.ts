@@ -23,7 +23,7 @@ describe("deriveOverall", () => {
 describe("parseTaskStatus", () => {
   it("accepts known statuses and rejects unknown ones loudly", () => {
     expect(parseTaskStatus("waiting_approval")).toBe("waiting_approval");
-    expect(() => parseTaskStatus("done")).toThrow(/Unknown task status/);
+    expect(() => parseTaskStatus("done")).toThrow(/Неизвестный статус задачи/);
   });
 });
 

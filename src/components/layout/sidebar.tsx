@@ -59,7 +59,7 @@ function Brand({ compact }: { compact: boolean }) {
             Shopify AI
           </div>
           <div className="truncate text-[11.5px] tracking-[0.02em] text-muted-foreground">
-            Command Center
+            Командный центр
           </div>
         </div>
       )}
@@ -306,7 +306,7 @@ export function MobileTopBar() {
       </Sheet>
       <LogoMark className="size-6" />
       <span className="text-[13px] font-semibold tracking-tight">
-        Shopify AI Command Center
+        Shopify AI · Командный центр
       </span>
     </div>
   );

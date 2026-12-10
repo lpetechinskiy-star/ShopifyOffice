@@ -64,14 +64,14 @@ export async function resolveModel(): Promise<{ model: string; temperature: numb
     throw new TaskError("Модель не выбрана", {
       retryable: false,
       code: "MODEL_NOT_SELECTED",
-      hint: "Выберите установленную модель в Settings → AI.",
+      hint: "Выберите установленную модель в Настройки → AI.",
     });
   }
   if (!installed.some((m) => m.name === s.model)) {
     throw new TaskError(`Выбранная модель «${s.model}» не установлена`, {
       retryable: false,
       code: "MODEL_MISSING",
-      hint: `Выполните: ollama pull ${s.model} — или выберите другую модель в Settings → AI.`,
+      hint: `Выполните: ollama pull ${s.model} — или выберите другую модель в Настройки → AI.`,
     });
   }
   return { model: s.model, temperature: s.temperature, contextTokens: s.contextTokens, timeoutMs: s.timeoutSec * 1000 };
@@ -124,7 +124,7 @@ export class OllamaProvider implements LlmProvider {
       try {
         parsedJson = JSON.parse(stripFences(res.content));
       } catch {
-        lastError = "ответ не является JSON";
+        lastError = "модель ответила не в формате JSON";
         messages.push({ role: "assistant", content: res.content.slice(0, 4000) });
         messages.push({ role: "user", content: "Ответ не является валидным JSON. Верни исправленный JSON по схеме, без пояснений." });
         continue;

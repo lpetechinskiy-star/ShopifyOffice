@@ -10,7 +10,7 @@ import { AgentPortrait } from "@/components/office3d/agent-portrait";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Agents" };
+export const metadata: Metadata = { title: "Сотрудники" };
 
 function AgentCard({ def, overview }: { def: (typeof AGENTS)[number]; overview: AgentOverview | undefined }) {
   return (
@@ -64,9 +64,9 @@ export default function AgentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Agents"
+        eyebrow="Сотрудники"
         title="AI-сотрудники"
-        description="Шесть агентов с собственными ролями, инструментами и настройками. Все работают с общей базой и обмениваются результатами через Orchestrator."
+        description="Шесть агентов с собственными ролями, инструментами и настройками. Все работают с общей базой и обмениваются результатами через координатора."
       />
       <Suspense fallback={<AgentGridFallback />}>
         <AgentGrid />

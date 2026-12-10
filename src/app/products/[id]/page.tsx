@@ -133,7 +133,7 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
             )}
             {market && (
               <details className="mt-4">
-                <summary className="cursor-pointer text-[12.5px] text-muted-foreground">Отчёт Market Analyst · {formatDateTime(market.createdAt.toISOString())}</summary>
+                <summary className="cursor-pointer text-[12.5px] text-muted-foreground">Отчёт Theo · {formatDateTime(market.createdAt.toISOString())}</summary>
                 <p className="mt-2 text-[13px]">{market.summary}</p>
                 <div className="mt-3"><MarketReportView data={market.data} /></div>
               </details>
@@ -205,7 +205,7 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
                   ["market-analyst", "Анализ рынка"],
                   ["supplier-manager", "Найти поставщиков"],
                   ["ad-strategist", "Рекламные концепции"],
-                  ["profit-analyst", "Рассчитать unit economics"],
+                  ["profit-analyst", "Рассчитать юнит-экономику"],
                   ["store-manager", "Материалы для магазина"],
                 ] as const
               ).map(([agent, label]) => (

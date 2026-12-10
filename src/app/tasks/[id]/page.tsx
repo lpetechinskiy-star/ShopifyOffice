@@ -65,7 +65,7 @@ async function TaskContent({ params }: { params: PageProps<"/tasks/[id]">["param
           )}
           {t.status === "waiting_approval" && (
             <Link href="/approvals" className="text-[12.5px] text-status-approval underline underline-offset-2">
-              Открыть Approval Center
+              Открыть «Ждут решения»
             </Link>
           )}
         </div>

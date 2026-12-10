@@ -16,7 +16,7 @@ export function getEnv(): Env {
   const parsed = EnvSchema.safeParse(process.env);
   if (!parsed.success) {
     const details = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    throw new Error(`Invalid environment configuration: ${details}`);
+    throw new Error(`Ошибка в настройках окружения: ${details}`);
   }
   cached = parsed.data;
   return cached;

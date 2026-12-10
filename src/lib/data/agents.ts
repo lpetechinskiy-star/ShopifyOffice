@@ -92,7 +92,7 @@ function computeStats(
 export async function getAgentDetail(id: AgentId): Promise<AgentDetail> {
   const overviewAll = await getAgentsOverview();
   const overview = overviewAll.find((o) => o.id === id);
-  if (!overview) throw new Error(`Agent ${id} not found`);
+  if (!overview) throw new Error(`Сотрудник ${id} не найден`);
 
   const [settings, queue, history, results, sources, failedTasks, errorLogs, statusCounts, durations] =
     await Promise.all([

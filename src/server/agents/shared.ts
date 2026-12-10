@@ -64,7 +64,7 @@ export async function resolveProducts(ctx: AgentContext, input: ProductTarget): 
     throw new TaskError("Нет товаров для анализа: предыдущие агенты не нашли кандидатов, и товар не указан", {
       retryable: false,
       code: "NO_PRODUCTS",
-      hint: "Укажите товар вручную или запустите Product Hunter с другим запросом / URL.",
+      hint: "Укажите товар вручную или попросите Mira поискать по другому запросу или ссылке.",
     });
   }
   const rows = await db.product.findMany({

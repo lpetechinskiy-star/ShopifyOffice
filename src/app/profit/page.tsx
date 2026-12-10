@@ -16,14 +16,14 @@ import { financeFields } from "@/components/settings/field-sets";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Profit Analytics" };
+export const metadata: Metadata = { title: "Прибыль" };
 
 async function ProfitContent() {
   await connection();
   const [{ products, reports }, finance] = await Promise.all([getProfitData(), getSettings("finance")]);
   return (
     <div className="space-y-4">
-      <Section title="Калькулятор unit economics" description="Считается мгновенно тем же кодом, что и у агента Felix. Неизвестные значения не подставляются.">
+      <Section title="Калькулятор юнит-экономики" description="Считается мгновенно тем же кодом, что и у агента Felix. Неизвестные значения не подставляются.">
         <ProfitCalculator
           products={products}
           defaults={{
@@ -69,8 +69,8 @@ export default function ProfitPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Profit Analytics"
-        title="Прибыль и unit economics"
+        eyebrow="Прибыль"
+        title="Прибыль и юнит-экономика"
         description="Все финансовые расчёты выполняются проверяемым TypeScript-кодом с тестами, а не языковой моделью."
         actions={
           <Button asChild variant="outline" size="sm">

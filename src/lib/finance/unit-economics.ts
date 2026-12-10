@@ -91,7 +91,7 @@ export function calculateUnitEconomics(raw: UnitEconomicsInput): UnitEconomicsRe
 
   const warnings: string[] = [];
   if (revenue !== null && revenue === 0) warnings.push("Розничная цена равна 0 — маржинальность не определена.");
-  if (breakEvenCpa !== null && breakEvenCpa <= 0) warnings.push("Товар убыточен даже без рекламы: break-even CPA ≤ 0.");
+  if (breakEvenCpa !== null && breakEvenCpa <= 0) warnings.push("Товар убыточен даже без рекламы: CPA безубыточности ≤ 0.");
   if (netProfit !== null && netProfit < 0) warnings.push("При заданном CPA чистая прибыль отрицательная.");
 
   return {

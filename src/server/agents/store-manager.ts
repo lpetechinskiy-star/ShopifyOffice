@@ -33,7 +33,7 @@ export const storeManager: TaskRunner<z.infer<typeof Input>, unknown> = {
     const reportIds: string[] = [];
     let i = 0;
     for (const product of products) {
-      await ctx.progress(Math.round((i / products.length) * 90) + 5, `Product page: ${product.name}`);
+      await ctx.progress(Math.round((i / products.length) * 90) + 5, `Карточка товара: ${product.name}`);
       const market = await db.report.findFirst({ where: { kind: "market", productId: product.id }, orderBy: { createdAt: "desc" } });
       const { data } = await ctx.llm.generateStructured({
         system: ctx.systemPrompt,
@@ -50,7 +50,7 @@ ${input.storeUrl ? `Текущий магазин пользователя (пу
       const report = await db.report.create({
         data: {
           kind: "store",
-          title: `Product page: ${product.name}`,
+          title: `Карточка товара: ${product.name}`,
           summary: data.shortDescription,
           data: JSON.stringify({ ...data, shopifyConnected: false }),
           productId: product.id,

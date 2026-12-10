@@ -29,21 +29,21 @@ export function isFinished(status: string): boolean {
 }
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
-  pending: "Pending",
-  queued: "Queued",
-  running: "Running",
-  waiting_approval: "Waiting for Approval",
-  completed: "Completed",
-  failed: "Failed",
-  cancelled: "Cancelled",
+  pending: "Ждёт очереди",
+  queued: "В очереди",
+  running: "Выполняется",
+  waiting_approval: "Ждёт решения",
+  completed: "Готово",
+  failed: "Ошибка",
+  cancelled: "Отменена",
 };
 
 export const TaskPrioritySchema = z.number().int().min(0).max(3);
-export const TASK_PRIORITY_LABEL = ["Low", "Normal", "High", "Urgent"] as const;
+export const TASK_PRIORITY_LABEL = ["Низкий", "Обычный", "Высокий", "Срочный"] as const;
 
 /** Parse a status string coming from SQLite; unknown values are surfaced, not hidden. */
 export function parseTaskStatus(value: string): TaskStatus {
   const r = TaskStatusSchema.safeParse(value);
-  if (!r.success) throw new Error(`Unknown task status in database: "${value}"`);
+  if (!r.success) throw new Error(`Неизвестный статус задачи в базе: "${value}"`);
   return r.data;
 }

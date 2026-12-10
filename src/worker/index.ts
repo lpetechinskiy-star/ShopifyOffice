@@ -1,3 +1,4 @@
+import "@/lib/zod-ru";
 /**
  * Background worker: executes queued tasks from SQLite.
  *

@@ -25,25 +25,25 @@ export interface NavItem {
 }
 
 export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
-  workspace: "Workspace",
-  commerce: "Commerce",
-  operations: "Operations",
+  workspace: "Работа",
+  commerce: "Магазин",
+  operations: "Процессы",
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, group: "workspace" },
-  { href: "/office", label: "AI Office", icon: Building2, group: "workspace" },
-  { href: "/agents", label: "Agents", icon: Bot, group: "workspace" },
-  { href: "/products", label: "Product Research", icon: PackageSearch, group: "commerce" },
-  { href: "/market", label: "Market Intelligence", icon: Radar, group: "commerce" },
-  { href: "/suppliers", label: "Suppliers", icon: Truck, group: "commerce" },
-  { href: "/advertising", label: "Advertising", icon: Megaphone, group: "commerce" },
-  { href: "/profit", label: "Profit Analytics", icon: Calculator, group: "commerce" },
-  { href: "/store", label: "Store Management", icon: Store, group: "commerce" },
-  { href: "/tasks", label: "Tasks & Reports", icon: ListChecks, group: "operations" },
-  { href: "/approvals", label: "Approval Center", icon: ShieldCheck, group: "operations" },
-  { href: "/statistics", label: "Statistics", icon: ChartColumn, group: "operations" },
-  { href: "/settings", label: "Settings", icon: Settings, group: "operations" },
+  { href: "/", label: "Главная", icon: LayoutDashboard, group: "workspace" },
+  { href: "/office", label: "Офис", icon: Building2, group: "workspace" },
+  { href: "/agents", label: "Сотрудники", icon: Bot, group: "workspace" },
+  { href: "/products", label: "Поиск товаров", icon: PackageSearch, group: "commerce" },
+  { href: "/market", label: "Анализ рынка", icon: Radar, group: "commerce" },
+  { href: "/suppliers", label: "Поставщики", icon: Truck, group: "commerce" },
+  { href: "/advertising", label: "Реклама", icon: Megaphone, group: "commerce" },
+  { href: "/profit", label: "Прибыль", icon: Calculator, group: "commerce" },
+  { href: "/store", label: "Магазин", icon: Store, group: "commerce" },
+  { href: "/tasks", label: "Задачи и отчёты", icon: ListChecks, group: "operations" },
+  { href: "/approvals", label: "Ждут решения", icon: ShieldCheck, group: "operations" },
+  { href: "/statistics", label: "Статистика", icon: ChartColumn, group: "operations" },
+  { href: "/settings", label: "Настройки", icon: Settings, group: "operations" },
 ];
 
 export const APP_VERSION = "0.2.0";

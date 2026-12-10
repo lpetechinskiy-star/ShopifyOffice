@@ -34,23 +34,23 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
   const hunter = task(
     "demo-1",
     "product-hunter",
-    "[DEMO] Поиск товаров: уход за питомцами",
+    "[ДЕМО] Поиск товаров: уход за питомцами",
     p(34),
-    "[DEMO] Анализ отзывов кандидатов",
+    "[ДЕМО] Анализ отзывов кандидатов",
   );
   const analyst = task(
     "demo-2",
     "market-analyst",
-    "[DEMO] Анализ конкурентов: posture corrector",
+    "[ДЕМО] Анализ конкурентов: корректор осанки",
     p(62),
-    "[DEMO] Сравнение цен конкурентов",
+    "[ДЕМО] Сравнение цен конкурентов",
   );
   const ads = task(
     "demo-3",
     "ad-strategist",
-    "[DEMO] Hooks для TikTok",
+    "[ДЕМО] Хуки для TikTok",
     p(12),
-    "[DEMO] Генерация вариантов hook",
+    "[ДЕМО] Варианты хуков",
   );
   const now = Date.now();
   const ago = (min: number) => new Date(now - min * 60_000).toISOString();
@@ -61,7 +61,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
     health: {
       checkedAt: new Date().toISOString(),
       overall: "operational",
-      overallSummary: "DEMO",
+      overallSummary: "ДЕМО",
       components: [],
     },
     agents: [
@@ -127,7 +127,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
     workflows: [
       {
         id: "demo-wf",
-        title: "[DEMO] Найти evergreen-товары для дома",
+        title: "[ДЕМО] Найти товары для дома с круглогодичным спросом",
         status: "running",
         progress: 43,
         steps: 7,
@@ -148,7 +148,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
           ...task(
             "demo-4",
             "profit-analyst",
-            "[DEMO] Unit economics: LED mirror",
+            "[ДЕМО] Юнит-экономика: LED-зеркало",
             100,
             null,
             "completed",
@@ -160,7 +160,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
           ...task(
             "demo-5",
             "store-manager",
-            "[DEMO] Чек-лист запуска магазина",
+            "[ДЕМО] Чек-лист запуска магазина",
             100,
             null,
             "completed",
@@ -174,7 +174,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
         latest: [
           {
             id: "demo-p1",
-            name: "[DEMO] Self-cleaning pet brush",
+            name: "[ДЕМО] Самоочищающаяся щётка для питомцев",
             status: "promising",
             researchedAt: ago(25),
           },
@@ -186,7 +186,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
       warnings: [
         {
           id: "demo-w1",
-          message: "[DEMO] Поставщик: письмо ждёт подтверждения",
+          message: "[ДЕМО] Поставщик: письмо ждёт подтверждения",
         },
       ],
     },
