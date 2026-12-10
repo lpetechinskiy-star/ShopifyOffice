@@ -23,9 +23,17 @@ test.describe("Shopify AI Command Center", () => {
     await expect(screen).not.toContainText("ДЕМО");
   });
 
-  test("clicking a workstation opens the agent page", async ({ page }) => {
+  test("clicking a workstation opens a side panel, then the agent page", async ({ page }) => {
     await page.goto("/office");
+    await expect(page.locator("main").getByTestId("plate-profit-analyst")).toHaveText("Felix");
     await page.locator("main").getByTestId("workstation-profit-analyst").click();
+    const sheet = page.getByTestId("agent-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText("Felix");
+    await expect(sheet).toContainText("Считает прибыль");
+    await expect(sheet).toContainText("Последние результаты");
+    await expect(sheet).toContainText("Готовых результатов пока нет");
+    await sheet.getByTestId("agent-sheet-profile").click();
     await expect(page).toHaveURL(/\/agents\/profit-analyst$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Felix");
     await expect(page.getByText("Нет активной задачи")).toBeVisible();
@@ -41,6 +49,7 @@ test.describe("Shopify AI Command Center", () => {
     await expect(office.getByTestId("wall-screen")).toContainText("Активных задач нет");
     await expect(office.getByTestId("workstation-market-analyst")).toHaveAttribute("data-activity", "idle");
     await office.getByTestId("workstation-store-manager").click();
+    await page.getByTestId("agent-sheet").getByTestId("agent-sheet-profile").click();
     await expect(page).toHaveURL(/\/agents\/store-manager$/, { timeout: 15_000 });
   });
 

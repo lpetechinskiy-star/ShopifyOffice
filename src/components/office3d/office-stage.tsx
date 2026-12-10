@@ -39,6 +39,7 @@ import {
   CommandBoard,
 } from "@/components/office3d/command-board";
 import { AgentPortrait } from "@/components/office3d/agent-portrait";
+import { AgentSheet } from "@/components/office3d/agent-sheet";
 import { StatusDot, activityTone } from "@/components/common/status-dot";
 import { ActivityBadge } from "@/components/common/status-badge";
 
@@ -180,13 +181,14 @@ function HoverCard({ agent }: { agent: AgentOverview }) {
           )}
         </span>
         <span className="inline-flex items-center gap-0.5 text-foreground">
-          Открыть <ArrowUpRight className="size-3" />
+          Подробнее <ArrowUpRight className="size-3" />
         </span>
       </div>
     </div>
   );
 }
 
+/** Compact name tag over a desk: a status dot and the name, nothing more. */
 function Plate({
   agent,
   hovered,
@@ -199,22 +201,21 @@ function Plate({
   const def = getAgentDefinition(agent.id)!;
   return (
     <div
+      data-testid={`plate-${agent.id}`}
+      title={completed ? "Задача завершена" : AGENT_ACTIVITY_LABEL[agent.activity]}
       className={cn(
-        "flex max-w-[230px] items-center gap-2 rounded-full border py-[5px] pr-3 pl-2.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.9)] backdrop-blur-md transition-[border-color,background-color] duration-200",
+        "flex items-center gap-1.5 rounded-full border py-[3px] pr-2.5 pl-2 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.9)] backdrop-blur-md transition-[border-color,background-color] duration-200",
         hovered
           ? "border-[#95bf47]/40 bg-[#1a1916]/90"
-          : "border-white/[0.07] bg-[#141311]/78",
+          : "border-white/[0.07] bg-[#141311]/70",
       )}
     >
       <StatusDot
         tone={completed ? "ok" : activityTone(agent.activity)}
         pulse={agent.activity === "working"}
       />
-      <span className="font-display text-[12.5px] font-semibold tracking-[-0.005em] whitespace-nowrap">
+      <span className="font-display text-[11.5px] font-semibold tracking-[-0.005em] whitespace-nowrap">
         {def.name}
-      </span>
-      <span className="truncate text-[11.5px] text-[#e9e4dc]/55">
-        {completed ? "Задача завершена" : statusLine(agent, def.role)}
       </span>
     </div>
   );
@@ -249,7 +250,9 @@ export function OfficeStage({
   const [ready, setReady] = useState(false);
   const [hovered, setHovered] = useState<AgentId | null>(null);
   const [focusing, setFocusing] = useState<AgentId | null>(null);
+  const [selected, setSelected] = useState<AgentId | null>(null);
   const agents = snapshot.agents.slice(0, 6);
+  const selectedAgent = agents.find((a) => a.id === selected) ?? null;
 
   // tasks that finished while the page was open (working → idle)
   const prev = useRef(new Map<AgentId, string>());
@@ -361,10 +364,28 @@ export function OfficeStage({
     if (id) router.prefetch(`/agents/${id}`);
   };
 
+  /** A click on an agent opens the side panel; modified clicks keep the link. */
+  const select = (e: MouseEvent<HTMLAnchorElement>, id: AgentId) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    setHovered(null);
+    // the camera leans towards the chosen desk while its panel is open
+    ctl.hover(id);
+    setSelected(id);
+    router.prefetch(`/agents/${id}`);
+  };
+
+  const closePanel = () => {
+    setSelected(null);
+    ctl.hover(null);
+  };
+
+  /** «Открыть профиль»: fly to the desk, then open the agent's page. */
   const open = (e: MouseEvent<HTMLAnchorElement>, id: AgentId) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     const href = `/agents/${id}`;
     rememberReturn(id);
+    setSelected(null);
     setHover(null);
     if (still || render.mode !== "webgl" || !ready) return; // plain navigation
     e.preventDefault();
@@ -448,12 +469,13 @@ export function OfficeStage({
                 href={`/agents/${agent.id}`}
                 data-testid={`workstation-${agent.id}`}
                 data-activity={agent.activity}
-                aria-label={`${def.name}, ${def.role} — ${AGENT_ACTIVITY_LABEL[agent.activity]}. Открыть страницу агента`}
+                aria-label={`${def.name}, ${def.role} — ${AGENT_ACTIVITY_LABEL[agent.activity]}. Показать подробности`}
+                aria-haspopup="dialog"
                 onMouseEnter={() => setHover(agent.id)}
                 onMouseLeave={() => hovered === agent.id && setHover(null)}
                 onFocus={() => setHover(agent.id)}
                 onBlur={() => setHover(null)}
-                onClick={(e) => open(e, agent.id)}
+                onClick={(e) => select(e, agent.id)}
                 className="absolute top-0 left-0 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-[#95bf47]/60"
               />
             );
@@ -484,7 +506,7 @@ export function OfficeStage({
               className="pointer-events-none absolute top-0 left-0 z-40"
             >
               <AnimatePresence>
-                {hovered === agent.id && !focusing && (
+                {hovered === agent.id && !focusing && !selected && (
                   <motion.div
                     variants={pop}
                     initial={reduced ? false : "hidden"}
@@ -520,6 +542,8 @@ export function OfficeStage({
                   <li key={agent.id}>
                     <Link
                       href={`/agents/${agent.id}`}
+                      onClick={(e) => select(e, agent.id)}
+                      aria-haspopup="dialog"
                       className="flex items-center gap-3 rounded-[12px] border border-white/[0.06] bg-white/[0.02] px-2.5 py-2 transition-colors hover:bg-white/[0.05]"
                     >
                       <AgentPortrait id={agent.id} className="size-9" />
@@ -540,6 +564,18 @@ export function OfficeStage({
           )}
         </div>
       )}
+
+      <AgentSheet
+        agent={selectedAgent}
+        demo={snapshot.demo}
+        statusText={(a) =>
+          a.activity === "idle"
+            ? `Свободен. ${getAgentDefinition(a.id)?.tagline ?? ""}.`
+            : statusLine(a, getAgentDefinition(a.id)?.tagline ?? "")
+        }
+        onClose={closePanel}
+        onOpenProfile={(e) => selectedAgent && open(e, selectedAgent.id)}
+      />
     </section>
   );
 }
