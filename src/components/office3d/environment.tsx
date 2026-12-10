@@ -60,46 +60,129 @@ function screenGlow() {
   return screenGlowMaterial;
 }
 
+/**
+ * Satin lacquer. The texture's own roughness (≈ 0.1, a mirror) turned every
+ * ceiling light into a sharp zigzag across the herringbone; the mirror look
+ * comes from the blurred reflection instead.
+ */
+const FLOOR_ROUGHNESS = 0.5;
+
+/** Where the reflection starts to fade out towards the camera (world z). */
+const REFLECTION_FADE: [number, number] = [3.0, 5.4];
+
+/**
+ * The floor nearest the camera without the mirror: the same parquet laid
+ * over the reflective floor, opaque at the front and fading out before the
+ * front row of desks. Up close a reflection only reads as ripples and
+ * zigzags in the herringbone; further back it stays.
+ */
+function FloorFadeOverlay({ tex }: { tex: ReturnType<typeof pbr> }) {
+  const geometry = useMemo(() => {
+    const L = ROOM.frontZ - ROOM.backZ;
+    const z0 = REFLECTION_FADE[0];
+    const len = ROOM.frontZ - z0;
+    const g = new THREE.PlaneGeometry(W, len, 1, 12);
+    // UVs continue the main floor's, so the pattern lines up exactly
+    const uv = g.attributes.uv;
+    const pos = g.attributes.position;
+    const colors = new Float32Array(pos.count * 4);
+    for (let i = 0; i < uv.count; i++) {
+      uv.setY(i, (uv.getY(i) * len) / L);
+      // local +y points to the back wall once the plane lies flat
+      const z = ROOM.frontZ - (pos.getY(i) + len / 2);
+      const k = THREE.MathUtils.smoothstep(
+        z,
+        REFLECTION_FADE[0],
+        REFLECTION_FADE[1],
+      );
+      colors.set([1, 1, 1, k], i * 4);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 4));
+    return g;
+  }, []);
+  const material = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        ...tex,
+        roughnessMap: null,
+        color: "#705b4d",
+        roughness: FLOOR_ROUGHNESS,
+        metalness: 0,
+        aoMapIntensity: 0.5,
+        envMapIntensity: 0.5,
+        normalScale: new THREE.Vector2(0.6, 0.6),
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    [tex],
+  );
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0.001, (ROOM.frontZ + REFLECTION_FADE[0]) / 2]}
+      receiveShadow
+    />
+  );
+}
+
 export function Floor({ reflections }: { reflections: boolean }) {
   // herringbone oak, one tile ≈ 2 m
   const tex = useMemo(
     () => pbr("parquet", [W / 2, (ROOM.frontZ - ROOM.backZ) / 2]),
     [],
   );
+  // the herringbone's relief only catches the ceiling panels as a sparkle of
+  // zigzags: keep it soft, and the sheen of the baked environment low
+  const normalScale = useMemo(() => new THREE.Vector2(0.6, 0.6), []);
   return (
-    <mesh
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0, (ROOM.frontZ + ROOM.backZ) / 2]}
-      receiveShadow
-    >
-      <planeGeometry args={[W, ROOM.frontZ - ROOM.backZ]} />
-      {reflections ? (
-        <MeshReflectorMaterial
-          {...tex}
-          color="#705b4d"
-          roughness={1}
-          metalness={0}
-          aoMapIntensity={0.5}
-          blur={[520, 160]}
-          resolution={768}
-          mixBlur={1}
-          mixStrength={0.6}
-          mixContrast={1.05}
-          depthScale={0.9}
-          minDepthThreshold={0.35}
-          maxDepthThreshold={1.3}
-          mirror={0.25}
-        />
-      ) : (
-        <meshStandardMaterial
-          {...tex}
-          color="#705b4d"
-          roughness={1}
-          metalness={0}
-          aoMapIntensity={0.5}
-        />
-      )}
-    </mesh>
+    <>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0, (ROOM.frontZ + ROOM.backZ) / 2]}
+        receiveShadow
+      >
+        <planeGeometry args={[W, ROOM.frontZ - ROOM.backZ]} />
+        {reflections ? (
+          <MeshReflectorMaterial
+            {...tex}
+            roughnessMap={null}
+            color="#705b4d"
+            roughness={FLOOR_ROUGHNESS}
+            metalness={0}
+            aoMapIntensity={0.5}
+            envMapIntensity={0.5}
+            normalScale={normalScale}
+            blur={[520, 160]}
+            resolution={768}
+            mixBlur={1}
+            mixStrength={0.6}
+            mixContrast={1.05}
+            depthScale={0.9}
+            minDepthThreshold={0.35}
+            maxDepthThreshold={1.3}
+            mirror={0.25}
+          />
+        ) : (
+          <meshStandardMaterial
+            {...tex}
+            roughnessMap={null}
+            color="#705b4d"
+            roughness={FLOOR_ROUGHNESS}
+            metalness={0}
+            aoMapIntensity={0.5}
+            envMapIntensity={0.5}
+            normalScale={normalScale}
+          />
+        )}
+      </mesh>
+      {reflections && <FloorFadeOverlay tex={tex} />}
+    </>
   );
 }
 

@@ -55,7 +55,9 @@ function file(path: string, color: boolean) {
   const t = entry.base.clone();
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 8; // three clamps this to what the GPU supports
+  // mipmapped (three's default for loaded images) and as anisotropic as the
+  // GPU allows: three clamps 16 to the device maximum
+  t.anisotropy = 16;
   // clone() marks the copy for upload; with no image yet that only floods the
   // console, so it waits for the load callback instead
   if (!entry.base.image) {
