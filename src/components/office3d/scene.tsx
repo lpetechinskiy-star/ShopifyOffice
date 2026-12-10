@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
@@ -18,7 +25,6 @@ import type { AgentActivity } from "@/lib/domain/agent-status";
 import type { OfficeSnapshot } from "@/lib/data/types";
 import {
   CAMERA,
-  SEAT,
   STATIONS,
   focusFraming,
   type StationLayout,
@@ -32,6 +38,11 @@ import {
   type StationMaterials,
 } from "@/components/office3d/station";
 import { Character, poseFor } from "@/components/office3d/characters";
+import {
+  SCREEN_KIND,
+  paintScreen,
+  screenLevel,
+} from "@/components/office3d/screens";
 import { projectScene } from "@/components/office3d/projection";
 import { trackRenderer } from "@/components/office3d/renderer-release";
 import {
@@ -57,34 +68,33 @@ function paintScreens(
   accent: string,
 ) {
   const glow = new THREE.Color(accent).lerp(WHITE, 0.35);
+  mats.monitor.color.setScalar(screenLevel(activity));
   switch (activity) {
     case "working":
       mats.screen.color.copy(glow).multiplyScalar(1.25);
-      mats.monitor.color.copy(glow).multiplyScalar(0.5);
       mats.mark.color.copy(MARK_ON);
       break;
     case "queued":
     case "waiting_approval":
       mats.screen.color.copy(glow).multiplyScalar(0.45);
-      mats.monitor.color.copy(glow).multiplyScalar(0.35);
       mats.mark.color.copy(MARK_DIM);
       break;
     case "error":
       mats.screen.color.copy(SCREEN_ERROR);
-      mats.monitor.color.copy(SCREEN_ERROR);
       mats.mark.color.copy(MARK_DIM);
       break;
     case "disabled":
       mats.screen.color.copy(SCREEN_OFF);
-      mats.monitor.color.copy(SCREEN_OFF);
       mats.mark.color.copy(SCREEN_OFF);
       break;
     default:
       mats.screen.color.copy(SCREEN_IDLE);
-      mats.monitor.color.copy(SCREEN_IDLE);
       mats.mark.color.copy(MARK_DIM);
   }
 }
+
+/** Seconds between monitor refreshes while a task runs. */
+const SCREEN_REFRESH = 2.4;
 
 function StationNode({
   layout,
@@ -120,22 +130,51 @@ function StationNode({
     invalidate();
   }, [mats, activity, def.appearance.accent, invalidate]);
 
+  // the monitor shows the role's kind of work; it moves on only while working
+  const kind = SCREEN_KIND[layout.id];
+  const working = activity === "working" && !reduced;
+  useEffect(() => {
+    const display = mats.display;
+    if (!display) return;
+    let frame = index * 17;
+    paintScreen(display, kind, def.appearance.accent, activity, frame);
+    invalidate();
+    if (!working) return;
+    const id = setInterval(() => {
+      frame += 1;
+      paintScreen(display, kind, def.appearance.accent, activity, frame);
+      invalidate();
+    }, SCREEN_REFRESH * 1000);
+    return () => clearInterval(id);
+  }, [mats, kind, def.appearance.accent, activity, working, index, invalidate]);
+
+  const seat = useRef<THREE.Group>(null);
+  const swivel = useCallback((angle: number) => {
+    if (seat.current) seat.current.rotation.y = angle;
+  }, []);
+  const neighbour = layout.x < -0.5 ? 1 : layout.x > 0.5 ? -1 : index % 2 ? 1 : -1;
+
   return (
     <Station
       layout={layout}
       mats={mats}
       active={activity === "working"}
       chairColor="#2a2522"
-    >
-      <group position={[0, 0, SEAT.z + 0.12]}>
-        <Character
-          appearance={def.appearance}
-          pose={poseFor(activity, justCompleted)}
-          seed={index + 1}
-          reducedMotion={reduced}
-        />
-      </group>
-    </Station>
+      seatRef={seat}
+      seated={
+        <group position={[0, 0, 0.12]}>
+          <Character
+            appearance={def.appearance}
+            pose={poseFor(activity, justCompleted)}
+            seed={index + 1}
+            reducedMotion={reduced}
+            onSwivel={swivel}
+            neighbour={neighbour}
+            mug
+          />
+        </group>
+      }
+    />
   );
 }
 

@@ -8,6 +8,8 @@ import type { AgentActivity } from "@/lib/domain/agent-status";
 import type { AgentAppearance } from "@/lib/agents/registry";
 import { materials } from "@/components/office3d/materials";
 import { rng } from "@/components/office3d/textures";
+import { Mug } from "@/components/office3d/furniture";
+import { Steam } from "@/components/office3d/atmosphere";
 import {
   garmentMaterial,
   SHOULDER_X,
@@ -125,6 +127,46 @@ const POSES: Record<Pose, PoseTarget> = {
     breath: 1.2,
   },
 };
+
+/* ------------------------------------------------------------------ */
+/* Idle moments: small things an agent does on its own while free      */
+/* ------------------------------------------------------------------ */
+
+type IdleAction = "stretch" | "coffee" | "swivel" | "window" | "neighbour";
+const IDLE_ACTIONS: IdleAction[] = [
+  "stretch",
+  "coffee",
+  "swivel",
+  "window",
+  "neighbour",
+];
+const ACTION_SECONDS: Record<IdleAction, number> = {
+  stretch: 4.6,
+  coffee: 7,
+  swivel: 5.2,
+  window: 6,
+  neighbour: 5.4,
+};
+/** Seconds between idle moments: 8–20 s, different for every agent. */
+const nextIdleGap = (r: () => number) => 8 + r() * 12;
+
+/** The mug on the desk, in character space (the root is scaled). */
+const MUG_REST = new THREE.Vector3(-0.42, 0.75, 0.3).divideScalar(CHAR_SCALE);
+const MUG_GRIP = new THREE.Vector3(0.045, 0.05, 0).divideScalar(CHAR_SCALE);
+/** The chair's axis sits a little behind the hips. */
+const SWIVEL_PIVOT_Z = -0.12 / CHAR_SCALE;
+const LAP_L: [number, number, number] = [-0.12, LAP + 0.01, 0.24];
+const LAP_R: [number, number, number] = [0.12, LAP + 0.01, 0.24];
+const POLE_L = new THREE.Vector3(-0.5, -1, -0.45).normalize();
+const POLE_R = new THREE.Vector3(0.5, -1, -0.45).normalize();
+const POLE_UP_L = new THREE.Vector3(-1, -0.15, -0.1).normalize();
+const POLE_UP_R = new THREE.Vector3(1, -0.15, -0.1).normalize();
+/** World direction an agent looks in when it glances out of the window. */
+const TO_WINDOW = Math.atan2(-1, 0.3);
+const tmpQ = new THREE.Quaternion();
+const tmpE = new THREE.Euler();
+
+const within = (u: number, a: number, b: number) => u >= a && u < b;
 
 /* ------------------------------------------------------------------ */
 /* Geometry                                                            */
@@ -824,6 +866,12 @@ export interface CharacterProps {
   pose: Pose;
   seed: number;
   reducedMotion: boolean;
+  /** Turns the chair the agent sits on (radians) when it swivels. */
+  onSwivel?: (angle: number) => void;
+  /** Which side the nearest colleague sits on (world x sign). */
+  neighbour?: 1 | -1;
+  /** Keep a mug on the desk that the agent can drink from. */
+  mug?: boolean;
 }
 
 export function Character({
@@ -831,6 +879,9 @@ export function Character({
   pose,
   seed,
   reducedMotion,
+  onSwivel,
+  neighbour = 1,
+  mug = false,
 }: CharacterProps) {
   const mats = useCharacterMaterials(appearance);
   const female = ["bob", "long", "bun"].includes(appearance.hairStyle);
@@ -841,6 +892,7 @@ export function Character({
   const sleeveMat = appearance.outfit === "vest" ? mats.trim : mats.cloth;
 
   const root = useRef<THREE.Group>(null);
+  const mugRef = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
   const chest = useRef<THREE.Mesh>(null);
   const head = useRef<THREE.Group>(null);
@@ -863,6 +915,18 @@ export function Character({
     handR: new THREE.Vector3(...POSES[pose].handR),
     random: rng(seed),
     glow: SCREEN_GLOW[pose],
+    // idle moments and working leans, each agent on its own clock
+    action: null as IdleAction | null,
+    lastAction: null as IdleAction | null,
+    actionStart: 0,
+    nextAction: 2 + rng(seed * 97)() * 14,
+    swivel: 0,
+    hold: 0,
+    sip: 0,
+    leanUntil: 0,
+    nextLean: 3 + rng(seed * 31)() * 6,
+    poleL: POLE_L.clone(),
+    poleR: POLE_R.clone(),
   });
 
   useEffect(() => {
@@ -876,8 +940,10 @@ export function Character({
     elR: new THREE.Vector3(),
     hL: new THREE.Vector3(),
     hR: new THREE.Vector3(),
-    poleL: new THREE.Vector3(-0.5, -1, -0.45).normalize(),
-    poleR: new THREE.Vector3(0.5, -1, -0.45).normalize(),
+    goalL: new THREE.Vector3(),
+    goalR: new THREE.Vector3(),
+    grab: new THREE.Vector3(),
+    mug: new THREE.Vector3(),
   });
 
   useFrame(({ clock }, rawDt) => {
@@ -888,14 +954,115 @@ export function Character({
     const t = clock.elapsedTime + seed * 3.1;
     const k = reducedMotion ? 1000 : 3.2;
 
-    s.torsoPitch = THREE.MathUtils.damp(s.torsoPitch, p.torsoPitch, k, dt);
-    s.headPitch = THREE.MathUtils.damp(
-      s.headPitch,
-      p.headPitch + s.pitchJitter,
-      k,
-      dt,
-    );
+    // targets start from the pose and are bent by the current moment
+    let torsoGoal = p.torsoPitch;
+    let headGoal = p.headPitch + s.pitchJitter;
+    let actionYaw: number | null = null;
+    let swivelGoal = 0;
+    let holdGoal = 0;
+    let sipGoal = 0;
+    const goalL = work.goalL.set(...p.handL);
+    const goalR = work.goalR.set(...p.handR);
+    let poleL = POLE_L;
+    let poleR = POLE_R;
+
+    if (pose === "idle" && !reducedMotion) {
+      if (!s.action && t > s.nextAction) {
+        const options = IDLE_ACTIONS.filter((a) => a !== s.lastAction);
+        s.action = options[Math.floor(s.random() * options.length)];
+        s.actionStart = t;
+      }
+      if (s.action) {
+        const u = (t - s.actionStart) / ACTION_SECONDS[s.action];
+        if (u >= 1) {
+          s.lastAction = s.action;
+          s.action = null;
+          s.nextAction = t + nextIdleGap(s.random);
+        } else if (s.action === "stretch") {
+          if (within(u, 0.1, 0.72)) {
+            goalL.set(-0.21, HIP_Y + 0.9, 0.0);
+            goalR.set(0.21, HIP_Y + 0.9, 0.0);
+            poleL = POLE_UP_L;
+            poleR = POLE_UP_R;
+            torsoGoal = -0.2;
+            headGoal = -0.24;
+            actionYaw = 0;
+          }
+        } else if (s.action === "coffee" && mug) {
+          const grab = work.grab.copy(MUG_REST).add(MUG_GRIP);
+          if (u < 0.84) goalL.copy(grab);
+          if (within(u, 0.16, 0.84)) holdGoal = 1;
+          if (within(u, 0.28, 0.66)) {
+            goalL.set(-0.05, CHIN - 0.035, 0.15);
+            sipGoal = within(u, 0.36, 0.6) ? 1 : 0;
+            headGoal = -0.14;
+            torsoGoal = -0.05;
+            actionYaw = 0.05;
+          }
+        } else if (s.action === "swivel") {
+          if (within(u, 0.08, 0.92)) {
+            goalL.set(...LAP_L);
+            goalR.set(...LAP_R);
+            torsoGoal = -0.07;
+            swivelGoal = Math.sin(((u - 0.08) / 0.84) * Math.PI * 2) * 0.42;
+            actionYaw = -swivelGoal * 0.4;
+          }
+        } else if (s.action === "window" || s.action === "neighbour") {
+          if (within(u, 0.1, 0.86)) {
+            let turn: number;
+            if (s.action === "window") {
+              // the desk's heading: this body's heading without the chair's turn
+              const body = root.current;
+              const deskYaw = body
+                ? tmpE.setFromQuaternion(body.getWorldQuaternion(tmpQ), "YXZ").y -
+                  s.swivel
+                : 0;
+              turn = THREE.MathUtils.euclideanModulo(TO_WINDOW - deskYaw + Math.PI, Math.PI * 2) - Math.PI;
+              torsoGoal = -0.09;
+              headGoal = -0.04;
+            } else {
+              turn = neighbour * 1.25;
+              // a few nods while they talk, a hand that gestures
+              headGoal = 0.02 + Math.sin(t * 2.3) * 0.04;
+              goalR.y += Math.max(0, Math.sin(t * 1.7)) * 0.05;
+            }
+            swivelGoal = THREE.MathUtils.clamp(turn * 0.5, -0.6, 0.6);
+            actionYaw = THREE.MathUtils.clamp(turn - swivelGoal, -0.85, 0.85);
+            goalL.set(...LAP_L);
+            if (s.action === "window") goalR.set(...LAP_R);
+            else goalR.set(0.2, LAP + 0.12, 0.3);
+          }
+        }
+      }
+    } else {
+      s.action = null;
+      s.nextAction = Math.max(s.nextAction, t + 4 + s.random() * 6);
+    }
+
+    // while working: type, and now and then lean in to read the screen
+    if (pose === "working" && !reducedMotion) {
+      if (t > s.nextLean) {
+        s.leanUntil = t + 1.6 + s.random() * 1.8;
+        s.nextLean = s.leanUntil + 5 + s.random() * 9;
+      }
+      if (t < s.leanUntil) {
+        torsoGoal += 0.13;
+        headGoal += 0.07;
+      }
+    }
+
+    s.torsoPitch = THREE.MathUtils.damp(s.torsoPitch, torsoGoal, k, dt);
+    s.headPitch = THREE.MathUtils.damp(s.headPitch, headGoal, k, dt);
     s.headRoll = THREE.MathUtils.damp(s.headRoll, p.headRoll, k, dt);
+    s.swivel = reducedMotion
+      ? 0
+      : THREE.MathUtils.damp(s.swivel, swivelGoal, 2.2, dt);
+    s.hold = THREE.MathUtils.damp(s.hold, holdGoal, 6, dt);
+    s.sip = THREE.MathUtils.damp(s.sip, sipGoal, 3, dt);
+    onSwivel?.(s.swivel);
+    const pk = 1 - Math.exp(-3 * dt);
+    s.poleL.lerp(poleL, pk).normalize();
+    s.poleR.lerp(poleR, pk).normalize();
 
     // gaze: unhurried glances while idle or thinking, a steady screen focus while working
     if (!reducedMotion && t > s.nextLook) {
@@ -915,7 +1082,7 @@ export function Character({
     }
     s.yaw = THREE.MathUtils.damp(
       s.yaw,
-      s.yawTarget,
+      actionYaw ?? s.yawTarget,
       reducedMotion ? 1000 : 1.6,
       dt,
     );
@@ -951,12 +1118,12 @@ export function Character({
         "YXZ",
       );
 
-    s.handL.x = THREE.MathUtils.damp(s.handL.x, p.handL[0], k, dt);
-    s.handL.y = THREE.MathUtils.damp(s.handL.y, p.handL[1], k, dt);
-    s.handL.z = THREE.MathUtils.damp(s.handL.z, p.handL[2], k, dt);
-    s.handR.x = THREE.MathUtils.damp(s.handR.x, p.handR[0], k, dt);
-    s.handR.y = THREE.MathUtils.damp(s.handR.y, p.handR[1], k, dt);
-    s.handR.z = THREE.MathUtils.damp(s.handR.z, p.handR[2], k, dt);
+    s.handL.x = THREE.MathUtils.damp(s.handL.x, goalL.x, k, dt);
+    s.handL.y = THREE.MathUtils.damp(s.handL.y, goalL.y, k, dt);
+    s.handL.z = THREE.MathUtils.damp(s.handL.z, goalL.z, k, dt);
+    s.handR.x = THREE.MathUtils.damp(s.handR.x, goalR.x, k, dt);
+    s.handR.y = THREE.MathUtils.damp(s.handR.y, goalR.y, k, dt);
+    s.handR.z = THREE.MathUtils.damp(s.handR.z, goalR.z, k, dt);
 
     work.hL.copy(s.handL);
     work.hR.copy(s.handR);
@@ -979,13 +1146,26 @@ export function Character({
       .applyAxisAngle(X_AXIS, sp);
     work.shL.y += HIP_Y;
     work.shR.y += HIP_Y;
-    solveElbow(work.shL, work.hL, work.poleL, work.elL);
-    solveElbow(work.shR, work.hR, work.poleR, work.elR);
+    solveElbow(work.shL, work.hL, s.poleL, work.elL);
+    solveElbow(work.shR, work.hR, s.poleR, work.elR);
     sleeves[0].update(work.shL, work.elL, work.hL);
     sleeves[1].update(work.shR, work.elR, work.hR);
     const [hl, hr] = hands.current;
     if (hl) placeHand(hl, work.hL, work.elL);
     if (hr) placeHand(hr, work.hR, work.elR);
+
+    // the mug stays on the desk while the chair turns, and travels in the hand
+    const cup = mugRef.current;
+    if (cup) {
+      const c = Math.cos(-s.swivel);
+      const sn = Math.sin(-s.swivel);
+      const rx = MUG_REST.x;
+      const rz = MUG_REST.z - SWIVEL_PIVOT_Z;
+      work.mug.set(rx * c + rz * sn, MUG_REST.y, -rx * sn + rz * c + SWIVEL_PIVOT_Z);
+      work.grab.copy(work.hL).sub(MUG_GRIP);
+      cup.position.lerpVectors(work.mug, work.grab, s.hold);
+      cup.rotation.set(-0.7 * s.sip, -s.swivel * (1 - s.hold), 0);
+    }
   });
 
   return (
@@ -1059,6 +1239,12 @@ export function Character({
       />
       <Hand mats={mats} side={-1} handRef={(o) => (hands.current[0] = o)} />
       <Hand mats={mats} side={1} handRef={(o) => (hands.current[1] = o)} />
+      {mug && (
+        <group ref={mugRef} position={MUG_REST} scale={1 / CHAR_SCALE}>
+          <Mug />
+          <Steam />
+        </group>
+      )}
     </group>
   );
 }

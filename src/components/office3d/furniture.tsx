@@ -142,7 +142,7 @@ export const Laptop = forwardRef<
           radius={0.006}
           smoothness={2}
           position={[0, 0.1125, 0]}
-          material={m.darkAluminium}
+          material={m.brushedMetal}
           castShadow
         />
         <mesh
@@ -485,4 +485,120 @@ export function Vase({
 
 export function DeskSucculent() {
   return <Succulent />;
+}
+
+/* ── Personal desk items ─────────────────────────────────────────────── */
+
+const STICKY_COLORS = ["#f2d65c", "#f29bb0", "#8fd3c1", "#f5b36b"];
+
+/** A few sticky notes, flat on the desk or stuck to a notebook. */
+export function StickyNotes({ count = 4 }: { count?: number }) {
+  const mats = useMemo(
+    () =>
+      STICKY_COLORS.map(
+        (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 }),
+      ),
+    [],
+  );
+  return (
+    <group>
+      {Array.from({ length: count }, (_, i) => (
+        <mesh
+          key={i}
+          position={[(i % 2) * 0.07 - 0.035, 0.002 + i * 0.0012, Math.floor(i / 2) * 0.07 - 0.035]}
+          rotation={[-Math.PI / 2, 0, (i - 1.5) * 0.18]}
+          material={mats[i % mats.length]}
+        >
+          <planeGeometry args={[0.06, 0.06]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** A loose stack of printed reports with a highlighter on top. */
+export function Reports() {
+  const m = materials();
+  const marker = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#d6e04a", roughness: 0.4 }),
+    [],
+  );
+  return (
+    <group>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh
+          key={i}
+          position={[i * 0.006, 0.002 + i * 0.003, -i * 0.004]}
+          rotation={[0, (i - 1.5) * 0.06, 0]}
+          material={m.paper}
+          castShadow={i === 3}
+        >
+          <boxGeometry args={[0.15, 0.002, 0.21]} />
+        </mesh>
+      ))}
+      <mesh
+        position={[0.02, 0.019, 0.01]}
+        rotation={[0, 0.7, Math.PI / 2]}
+        material={marker}
+      >
+        <cylinderGeometry args={[0.008, 0.008, 0.11, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A phone lying face up with a lit screen. */
+export function Phone({ lit }: { lit: boolean }) {
+  const m = materials();
+  return (
+    <group>
+      <RoundedBox
+        args={[0.075, 0.008, 0.15]}
+        radius={0.003}
+        smoothness={2}
+        position={[0, 0.004, 0]}
+        material={m.blackMetal}
+      />
+      <mesh position={[0, 0.0085, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.066, 0.138]} />
+        <meshBasicMaterial color={lit ? "#3a5a6e" : "#0d1013"} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Printed product photos fanned out on the desk. */
+export function ProductPrints() {
+  const tints = ["#c9b8a0", "#8fa7a0", "#b78f86"];
+  const m = materials();
+  return (
+    <group>
+      {tints.map((c, i) => (
+        <group key={c} position={[i * 0.03, 0.001 + i * 0.0015, i * 0.012]} rotation={[0, 0.35 - i * 0.3, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.paper}>
+            <planeGeometry args={[0.1, 0.13]} />
+          </mesh>
+          <mesh position={[0, 0.0006, -0.012]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.084, 0.084]} />
+            <meshStandardMaterial color={c} roughness={0.6} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Receipt roll next to the calculator. */
+export function Receipts() {
+  const m = materials();
+  return (
+    <group>
+      <mesh position={[0, 0.03, 0]} rotation={[0, 0, Math.PI / 2]} material={m.paper} castShadow>
+        <cylinderGeometry args={[0.03, 0.03, 0.06, 16]} />
+      </mesh>
+      <mesh position={[0, 0.001, 0.08]} rotation={[-Math.PI / 2, 0, 0]} material={m.paper}>
+        <planeGeometry args={[0.055, 0.14]} />
+      </mesh>
+    </group>
+  );
 }

@@ -11,67 +11,92 @@ import {
   Laptop,
   Magnifier,
   Monitor,
-  Mug,
   Notebook,
   Parcels,
+  Phone,
+  ProductPrints,
+  Receipts,
+  Reports,
   RingLight,
   SampleBoxes,
   ShoppingBag,
+  StickyNotes,
 } from "@/components/office3d/furniture";
 import { Succulent } from "@/components/office3d/plants";
-import { DeskLamp, Steam } from "@/components/office3d/atmosphere";
+import { DeskLamp } from "@/components/office3d/atmosphere";
+import { createScreen, type ScreenCanvas } from "@/components/office3d/screens";
 
-/** Role-specific objects on each desk (local desk space, y = desk top). */
-function RoleProps({
-  id,
-  active,
-  monitorMaterial,
-}: {
-  id: AgentId;
-  active: boolean;
-  monitorMaterial: THREE.Material;
-}) {
+/**
+ * Personal things on each desk, by role (local desk space, y = desk top,
+ * the agent sits towards −z). Mira hunts products, Theo reads the market,
+ * Kai handles suppliers, Luna runs ads, Felix counts profit, Nora runs the
+ * store.
+ */
+function RoleProps({ id, active }: { id: AgentId; active: boolean }) {
   switch (id) {
     case "product-hunter":
       return (
         <>
-          <group position={[0.5, 0, 0.05]}>
-            <SampleBoxes />
+          <group position={[0.36, 0, 0.24]} rotation={[0, -0.3, 0]}>
+            <ProductPrints />
           </group>
-          <group position={[-0.5, 0, 0.02]}>
+          <group position={[0.12, 0, 0.3]}>
             <Magnifier />
           </group>
         </>
       );
     case "market-analyst":
       return (
-        <group position={[0.6, 0, -0.08]} rotation={[0, -0.95, 0]}>
-          <Monitor screenMaterial={monitorMaterial} />
+        <group position={[0.36, 0, 0.22]} rotation={[0, -0.25, 0]}>
+          <Reports />
         </group>
       );
     case "supplier-manager":
       return (
-        <group position={[0.58, 0, 0.02]} rotation={[0, -0.25, 0]}>
-          <Parcels />
-        </group>
+        <>
+          <group position={[0.4, 0, 0.26]} rotation={[0, -0.25, 0]}>
+            <SampleBoxes />
+          </group>
+          <group position={[-0.78, 0, 0.3]} rotation={[0, 0.3, 0]}>
+            <Parcels />
+          </group>
+        </>
       );
     case "ad-strategist":
       return (
-        <group position={[0.6, 0, -0.05]} rotation={[0, -0.6, 0]}>
-          <RingLight active={active} />
-        </group>
+        <>
+          <group position={[0.3, 0, 0.25]} rotation={[0, -0.5, 0]}>
+            <RingLight active={active} />
+          </group>
+          <group position={[-0.5, 0.015, 0.12]} rotation={[0, 0.3, 0]}>
+            <StickyNotes count={3} />
+          </group>
+          <group position={[0.06, 0, 0.3]} rotation={[0, 0.2, 0]}>
+            <StickyNotes count={2} />
+          </group>
+        </>
       );
     case "profit-analyst":
       return (
-        <group position={[0.5, 0, -0.02]} rotation={[0, -0.2, 0]}>
-          <Calculator />
-        </group>
+        <>
+          <group position={[0.3, 0, 0.24]} rotation={[0, -0.2, 0]}>
+            <Calculator />
+          </group>
+          <group position={[0.44, 0, 0.22]} rotation={[0, -0.1, 0]}>
+            <Receipts />
+          </group>
+        </>
       );
     case "store-manager":
       return (
-        <group position={[0.6, 0, 0.04]} rotation={[0, -0.35, 0]}>
-          <ShoppingBag />
-        </group>
+        <>
+          <group position={[0.42, 0, 0.26]} rotation={[0, -0.35, 0]}>
+            <ShoppingBag />
+          </group>
+          <group position={[0.14, 0, 0.3]} rotation={[0, 0.25, 0]}>
+            <Phone lit={active} />
+          </group>
+        </>
       );
   }
 }
@@ -80,11 +105,14 @@ export interface StationMaterials {
   screen: THREE.MeshBasicMaterial;
   mark: THREE.MeshBasicMaterial;
   monitor: THREE.MeshBasicMaterial;
+  /** Canvas behind the monitor's picture (null outside the browser). */
+  display: ScreenCanvas | null;
 }
 
 export function useStationMaterials(): StationMaterials {
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const display = createScreen();
+    return {
       screen: new THREE.MeshBasicMaterial({
         color: "#1b2a2a",
         toneMapped: false,
@@ -94,12 +122,13 @@ export function useStationMaterials(): StationMaterials {
         toneMapped: false,
       }),
       monitor: new THREE.MeshBasicMaterial({
-        color: "#16201f",
+        color: "#ffffff",
+        map: display?.texture ?? null,
         toneMapped: false,
       }),
-    }),
-    [],
-  );
+      display,
+    };
+  }, []);
 }
 
 export function Station({
@@ -107,42 +136,42 @@ export function Station({
   mats,
   active,
   chairColor,
-  children,
+  seatRef,
+  seated,
 }: {
   layout: StationLayout;
   mats: StationMaterials;
   active: boolean;
   chairColor: string;
-  children?: React.ReactNode;
+  /** The chair swivels with the agent during idle moments. */
+  seatRef?: React.Ref<THREE.Group>;
+  /** The agent, placed in chair space so it turns with the chair. */
+  seated?: React.ReactNode;
 }) {
   return (
     <group position={[layout.x, 0, layout.z]} rotation={[0, layout.rotY, 0]}>
       <Desk />
-      <group position={[0, 0, SEAT.z]}>
+      <group position={[0, 0, SEAT.z]} ref={seatRef}>
         <Chair color={chairColor} />
+        {seated}
       </group>
       <group position={[0, DESK.height, -0.1]}>
         <Laptop screenMaterial={mats.screen} markMaterial={mats.mark} />
         <group position={[-0.5, 0, 0.12]} rotation={[0, 0.3, 0]}>
           <Notebook />
         </group>
-        <group position={[-0.42, 0, -0.2]}>
-          <Mug />
-          <Steam />
-        </group>
         <group position={[-0.8, 0, -0.26]}>
           <DeskLamp />
         </group>
-        <group position={[-0.32, 0, 0.27]}>
+        <group position={[-0.3, 0, 0.3]}>
           <Succulent seed={layout.x * 10 + layout.z} />
         </group>
-        <RoleProps
-          id={layout.id}
-          active={active}
-          monitorMaterial={mats.monitor}
-        />
+        {/* a second screen turned towards the room, with the agent's work on it */}
+        <group position={[0.62, 0, -0.1]} rotation={[0, -0.95, 0]}>
+          <Monitor screenMaterial={mats.monitor} />
+        </group>
+        <RoleProps id={layout.id} active={active} />
       </group>
-      {children}
     </group>
   );
 }
