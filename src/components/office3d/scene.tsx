@@ -16,11 +16,13 @@ import {
   Bloom,
   EffectComposer,
   N8AO,
+  Noise,
   SMAA,
   ToneMapping,
   Vignette,
 } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
+import { BlendFunction, ToneMappingMode } from "postprocessing";
+import { Grade } from "@/components/office3d/grade";
 import { AGENTS, getAgentDefinition } from "@/lib/agents/registry";
 import type { AgentActivity } from "@/lib/domain/agent-status";
 import { useStore } from "@/lib/store";
@@ -442,9 +444,15 @@ const opaqueOnly = (
   if (pass) pass.configuration.transparencyAware = false;
 };
 
-function Effects({ ao }: { ao: boolean }) {
+/**
+ * Post-processing. On the high tier (and while the GPU keeps up) the scene is
+ * drawn with 4× MSAA, which also smooths the people's hair (alpha to
+ * coverage), and gets a faint film grain; SMAA cleans the edges that are
+ * left on every tier.
+ */
+function Effects({ ao, fine }: { ao: boolean; fine: boolean }) {
   return (
-    <EffectComposer multisampling={0} enableNormalPass={false}>
+    <EffectComposer multisampling={fine ? 4 : 0} enableNormalPass={false}>
       <N8AO
         ref={opaqueOnly}
         enabled={ao}
@@ -464,7 +472,13 @@ function Effects({ ao }: { ao: boolean }) {
         radius={0.7}
       />
       <ToneMapping mode={ToneMappingMode.AGX} />
+      <Grade contrast={0.12} warmth={0.02} />
       <Vignette offset={0.32} darkness={0.38} />
+      <Noise
+        premultiply={false}
+        blendFunction={fine ? BlendFunction.OVERLAY : BlendFunction.SKIP}
+        opacity={0.035}
+      />
       <SMAA />
     </EffectComposer>
   );
@@ -512,33 +526,40 @@ const OfficeCanvas = memo(function OfficeCanvas({
   onPeople,
   children,
 }: OfficeCanvasProps) {
-  // Adapting to the GPU, one step at a time: first the pixel ratio (in
-  // quarter steps down to its floor), then the ambient occlusion, then the
-  // floor's mirror; back up in the reverse order when there is headroom.
+  // Adapting to the GPU, one step at a time: first the extras of the high
+  // tier (MSAA, film grain: level 1), then the pixel ratio in quarter steps
+  // down to its floor, then the ambient occlusion (2), then the floor's
+  // mirror (3); back up in the reverse order when there is headroom. The
+  // pixel ratio starts at the screen's own (up to 2 on Retina).
   const [lo, hi] = quality.dpr;
   const [tune, setTune] = useState({ dpr: hi, level: 0 });
   const decline = useCallback(
     () =>
       setTune((t) =>
-        t.dpr > lo
-          ? { ...t, dpr: Math.max(lo, t.dpr - 0.25) }
-          : t.level < 2
-            ? { ...t, level: t.level + 1 }
-            : t,
+        t.level < 1
+          ? { ...t, level: 1 }
+          : t.dpr > lo
+            ? { ...t, dpr: Math.max(lo, t.dpr - 0.25) }
+            : t.level < 3
+              ? { ...t, level: t.level + 1 }
+              : t,
       ),
     [lo],
   );
   const incline = useCallback(
     () =>
       setTune((t) =>
-        t.level > 0
+        t.level > 1
           ? { ...t, level: t.level - 1 }
           : t.dpr < hi
             ? { ...t, dpr: Math.min(hi, t.dpr + 0.25) }
-            : t,
+            : t.level > 0
+              ? { ...t, level: 0 }
+              : t,
       ),
     [hi],
   );
+  const fine = quality.tier === "high" && tune.level < 1;
   const fps = reduced ? 6 : quality.fps;
   const bounds = useCallback(
     () => [fps * 0.83, fps * 0.97] as [number, number],
@@ -623,7 +644,7 @@ const OfficeCanvas = memo(function OfficeCanvas({
       <Suspense fallback={null}>
         <StaticMerge onMerged={rebake}>
           <Room
-            reflections={quality.reflections && tune.level < 2}
+            reflections={quality.reflections && tune.level < 3}
             reduced={reduced}
             lowDetail={quality.tier === "low"}
           />
@@ -649,7 +670,7 @@ const OfficeCanvas = memo(function OfficeCanvas({
         )}
         <HoverLight ctl={ctl} />
         <SunBeam dust={!reduced && quality.tier !== "low"} />
-        {quality.effects && <Effects ao={tune.level < 1} />}
+        {quality.effects && <Effects ao={tune.level < 2} fine={fine} />}
       </Suspense>
       {children}
     </Canvas>

@@ -15,7 +15,9 @@ export type PbrName =
   | "marble"
   | "wool"
   | "carpet"
-  | "travertine";
+  | "travertine"
+  | "desk"
+  | "leather";
 
 export interface PbrSet {
   map: THREE.Texture;
@@ -87,4 +89,14 @@ export function pbr(
     t.center.set(0.5, 0.5);
   }
   return { map, normalMap, roughnessMap: arm, aoMap: arm };
+}
+
+/** Full anisotropic filtering on every map of a loaded material. */
+export function sharpen(material: THREE.Material) {
+  const m = material as THREE.MeshStandardMaterial;
+  for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap])
+    if (t && t.anisotropy < 16) {
+      t.anisotropy = 16;
+      t.needsUpdate = true;
+    }
 }

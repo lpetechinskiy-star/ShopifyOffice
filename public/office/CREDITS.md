@@ -26,11 +26,23 @@
 | Файлы | Где в офисе | Источник | Автор |
 |---|---|---|---|
 | `parquet_*` (2K) | пол, паркет «ёлочкой» | Poly Haven «Herringbone Parquet» — https://polyhaven.com/a/herringbone_parquet | Jenelle van Heerden, Sergej Majboroda |
-| `walnut_*` (1K) | столы, шкафы, консоль | Poly Haven «Black Walnut Veneer 02» — https://polyhaven.com/a/black_walnut_veneer_02 | Jenelle van Heerden |
+| `walnut_*` (1K) | шкафы, консоль | Poly Haven «Black Walnut Veneer 02» — https://polyhaven.com/a/black_walnut_veneer_02 | Jenelle van Heerden |
 | `marble_*` (1K) | столешница консоли, журнальный столик | ambientCG «Marble014» — https://ambientcg.com/a/Marble014 | ambientCG (Lennart Demes) |
 | `travertine_*` (1K) | светлый травертин на задней и правой стенах, плиты ≈1,4 × 2,1 м | ambientCG «Travertine009» — https://ambientcg.com/a/Travertine009 | ambientCG (Lennart Demes) |
 | `wool_*` (1K) | обивка дивана | ambientCG «Fabric031» — https://ambientcg.com/a/Fabric031 | ambientCG (Lennart Demes) |
-| `carpet_*` (1K) | ковёр в лаунже | ambientCG «Carpet016» — https://ambientcg.com/a/Carpet016 | ambientCG (Lennart Demes) |
+| `carpet_*` (цвет 2K, рельеф 1K) | ковёр в лаунже | ambientCG «Carpet016» — https://ambientcg.com/a/Carpet016 | ambientCG (Lennart Demes) |
+| `desk_*` (цвет 2K, рельеф 1K) | столешницы рабочих столов | ambientCG «Wood051» — https://ambientcg.com/a/Wood051 | ambientCG (Lennart Demes) |
+| `leather_*` (нормали и шероховатость 512 px, цвет задаётся в коде) | кожа кресел | ambientCG «Leather037» — https://ambientcg.com/a/Leather037 | ambientCG (Lennart Demes) |
+
+## Окружение для отражений (`env/`)
+
+| Файл | Источник | Автор |
+|---|---|---|
+| `interior-512.hdr` | Poly Haven «Cayley Interior» — https://polyhaven.com/a/cayley_interior, CC0 | Greg Zaal |
+
+Из 1K-версии: уменьшено до 512 × 256, яркость × 0,3, пики обрезаны на 12,
+записано несжатым RGBE (`hdr_half.py`). Используется только для отражений
+(металл, стекло, глянец), не как фон и не как источник основного света.
 
 ## 3D-модели (`models/`, GLB, сжатие Meshopt, текстуры webp 512–1024 px)
 

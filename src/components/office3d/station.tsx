@@ -30,6 +30,7 @@ import {
 import { DeskLamp } from "@/components/office3d/atmosphere";
 import { createScreen, type ScreenCanvas } from "@/components/office3d/screens";
 import { LIVE, RIGID } from "@/components/office3d/static-merge";
+import { ContactBlob } from "@/components/office3d/contact";
 
 /**
  * Personal things on each desk, by role (local desk space, y = desk top,
@@ -116,27 +117,55 @@ export interface StationMaterials {
   display: ScreenCanvas | null;
 }
 
+/**
+ * Screen glass: a faint diagonal reflection and a slightly darker rim over
+ * whatever the screen shows, so a display reads as glass, not a sticker.
+ * Painted in the screen's own shader: no extra mesh, no extra draw call.
+ */
+function glassy<T extends THREE.MeshBasicMaterial>(mat: T): T {
+  mat.defines = { ...mat.defines, USE_UV: "" };
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `{
+        float band = 1.0 - abs(vUv.x * 0.62 + vUv.y - 1.02) * 2.6;
+        float sheen = smoothstep(0.0, 1.0, band) * 0.045 + vUv.y * 0.018;
+        vec2 e = min(vUv, 1.0 - vUv);
+        float rim = smoothstep(0.0, 0.035, min(e.x, e.y * 1.6));
+        outgoingLight = outgoingLight * mix(0.8, 1.0, rim) + vec3(0.92, 0.96, 1.0) * sheen;
+      }
+      #include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => "screen-glass";
+  return mat;
+}
+
 export function useStationMaterials(): StationMaterials {
   return useMemo(() => {
     const display = createScreen();
     return {
       // live: recoloured with the agent's state (see paintScreens)
-      screen: new THREE.MeshBasicMaterial({
-        color: "#1b2a2a",
-        toneMapped: false,
-        userData: LIVE,
-      }),
+      screen: glassy(
+        new THREE.MeshBasicMaterial({
+          color: "#1b2a2a",
+          toneMapped: false,
+          userData: LIVE,
+        }),
+      ),
       mark: new THREE.MeshBasicMaterial({
         color: "#3a3d40",
         toneMapped: false,
         userData: LIVE,
       }),
-      monitor: new THREE.MeshBasicMaterial({
-        color: "#ffffff",
-        map: display?.texture ?? null,
-        toneMapped: false,
-        userData: LIVE,
-      }),
+      monitor: glassy(
+        new THREE.MeshBasicMaterial({
+          color: "#ffffff",
+          map: display?.texture ?? null,
+          toneMapped: false,
+          userData: LIVE,
+        }),
+      ),
       display,
     };
   }, []);
@@ -162,6 +191,8 @@ export function Station({
   return (
     <group position={[layout.x, 0, layout.z]} rotation={[0, layout.rotY, 0]}>
       <Desk />
+      {/* grounds the chair base (round, so it need not turn with the seat) */}
+      <ContactBlob width={0.66} position={[0, 0, SEAT.z]} />
       {/* the chair swivels with its person: one rigid piece */}
       <group position={[0, 0, SEAT.z]} ref={seatRef} userData={RIGID}>
         <Chair color={chairColor} />

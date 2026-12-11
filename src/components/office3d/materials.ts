@@ -18,6 +18,15 @@ function create() {
       clearcoat: 0.35,
       clearcoatRoughness: 0.35,
     }),
+    /** Desk tops: a dark furniture-grade wood (2K), satin lacquered. */
+    deskWood: new THREE.MeshPhysicalMaterial({
+      ...pbr("desk", [1.35, 0.65]),
+      color: "#d8c6b4",
+      roughness: 0.85,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.28,
+    }),
     walnutMatte: new THREE.MeshStandardMaterial({
       ...walnut,
       color: "#7d604f",
@@ -105,9 +114,12 @@ function create() {
       metalness: 0.9,
       roughness: 0.36,
     }),
+    /** Chair leather: grain from a scanned normal map, tinted per chair. */
     leather: new THREE.MeshPhysicalMaterial({
+      ...leatherDetail(),
       color: "#2a2522",
-      roughness: 0.55,
+      roughness: 0.75,
+      normalScale: new THREE.Vector2(0.7, 0.7),
       sheen: 0.4,
       sheenColor: new THREE.Color("#6b5a50"),
       sheenRoughness: 0.6,
@@ -185,6 +197,12 @@ function create() {
       toneMapped: false,
     }),
   };
+}
+
+/** The leather set without its colour map: each chair keeps its own colour. */
+function leatherDetail() {
+  const { normalMap, roughnessMap } = pbr("leather", [2.2, 2.2]);
+  return { normalMap, roughnessMap };
 }
 
 export function materials() {

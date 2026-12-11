@@ -9,7 +9,9 @@ import {
   type ReactNode,
 } from "react";
 import * as THREE from "three";
+import { sharpen } from "@/components/office3d/pbr";
 import { useGLTF } from "@react-three/drei";
+import { ContactBlob } from "@/components/office3d/contact";
 
 /**
  * Scanned CC0 models from Poly Haven (see public/office/CREDITS.md), stored
@@ -52,9 +54,101 @@ export class AssetBoundary extends Component<
   }
 }
 
+/** Pots and vases: glazed ceramic (the scans come in as plain standard). */
+const CERAMIC = /_pot$|^ceramic_vase|^potted_plant_04$/;
+const prepared = new WeakSet<THREE.Object3D>();
+const glazed = new Map<THREE.Material, THREE.Material>();
+
+function glaze(std: THREE.MeshStandardMaterial) {
+  let out = glazed.get(std);
+  if (!out) {
+    const m = new THREE.MeshPhysicalMaterial();
+    THREE.MeshStandardMaterial.prototype.copy.call(m, std);
+    m.defines = { STANDARD: "", PHYSICAL: "" };
+    m.clearcoat = 0.35;
+    m.clearcoatRoughness = 0.25;
+    glazed.set(std, (out = m));
+  }
+  return out;
+}
+
+/**
+ * Once per loaded file: glazed ceramics, and cut-out leaves that blend their
+ * edges through MSAA coverage instead of stepping at the alpha cut-off.
+ */
+function prepare(scene: THREE.Object3D) {
+  if (prepared.has(scene)) return;
+  prepared.add(scene);
+  scene.traverse((c) => {
+    const mesh = c as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    sharpen(mat);
+    if (mat.alphaTest > 0) mat.alphaToCoverage = true;
+    if (mat.isMeshStandardMaterial && CERAMIC.test(mat.name))
+      mesh.material = glaze(mat);
+  });
+}
+
+/** The model's footprint: centre and size on the floor, and its base. */
+const footprints = new WeakMap<
+  THREE.Object3D,
+  { x: number; z: number; w: number; d: number; y: number }
+>();
+function footprint(scene: THREE.Object3D) {
+  let f = footprints.get(scene);
+  if (!f) {
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = box.getSize(new THREE.Vector3());
+    const c = box.getCenter(new THREE.Vector3());
+    f = { x: c.x, z: c.z, w: size.x * 1.25, d: size.z * 1.25, y: box.min.y };
+    footprints.set(scene, f);
+  }
+  return f;
+}
+
 /** Load without Draco (none of the files use it) and with Meshopt. */
 function useModel(name: ModelName) {
-  return useGLTF(MODELS[name], false, true);
+  const gltf = useGLTF(MODELS[name], false, true);
+  prepare(gltf.scene);
+  return gltf;
+}
+
+/** Soft contact shadows under pots and vases; not under furniture. */
+const GROUNDED = new Set<ModelName>([
+  "plantTall",
+  "plantLeafy",
+  "succulent",
+  "vaseBottle",
+  "vaseUrn",
+  "vaseJug",
+]);
+
+function Grounding({
+  scene,
+  position = [0, 0, 0],
+  rotationY = 0,
+  scale = 1,
+}: {
+  scene: THREE.Object3D;
+  position?: [number, number, number];
+  rotationY?: number;
+  scale?: number;
+}) {
+  const f = footprint(scene);
+  const cos = Math.cos(rotationY);
+  const sin = Math.sin(rotationY);
+  const size = Math.max(f.w, f.d) * scale;
+  return (
+    <ContactBlob
+      width={size}
+      position={[
+        position[0] + (f.x * cos + f.z * sin) * scale,
+        position[1] + f.y * scale,
+        position[2] + (-f.x * sin + f.z * cos) * scale,
+      ]}
+    />
+  );
 }
 
 interface ModelProps {
@@ -85,12 +179,22 @@ function ModelInner({
     return o;
   }, [scene, shadows]);
   return (
-    <primitive
-      object={object}
-      position={position}
-      rotation={rotation}
-      scale={scale}
-    />
+    <>
+      <primitive
+        object={object}
+        position={position}
+        rotation={rotation}
+        scale={scale}
+      />
+      {GROUNDED.has(name) && (
+        <Grounding
+          scene={scene}
+          position={position}
+          rotationY={rotation?.[1]}
+          scale={scale}
+        />
+      )}
+    </>
   );
 }
 
@@ -151,6 +255,16 @@ function InstancedInner({
           shadows={shadows}
         />
       ))}
+      {GROUNDED.has(name) &&
+        placements.map((p, i) => (
+          <Grounding
+            key={`g${i}`}
+            scene={scene}
+            position={p.position}
+            rotationY={p.rotationY}
+            scale={p.scale}
+          />
+        ))}
     </>
   );
 }

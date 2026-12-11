@@ -193,7 +193,7 @@ test.describe("Shopify AI Command Center", () => {
     await expect(page.locator("aside").first()).toHaveCSS("opacity", "0");
     const layer = page.getByTestId("office-immersive");
     await expect(layer).toBeVisible();
-    await expect(page.locator("main").getByTestId("office-working-count")).toContainText("работают 0 из 6");
+    await expect(page.locator("main").getByTestId("office-working-count")).toContainText("Сейчас никто не работает");
     await expect(page.locator("main").getByTestId("office-fullscreen")).toBeVisible();
     // the avatar bar opens the same side panel as a click on the desk
     await page.locator("main").getByTestId("office-avatar-ad-strategist").click();

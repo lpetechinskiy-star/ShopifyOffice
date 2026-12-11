@@ -86,7 +86,7 @@ export function CityView({ low = false }: { low?: boolean }) {
     [low ? CITY_PHOTO_LOW : CITY_PHOTO, CITY_LIGHTS],
     ([photo, mask]) => {
       photo.colorSpace = THREE.SRGBColorSpace;
-      photo.anisotropy = 4;
+      photo.anisotropy = 16;
       mask.colorSpace = THREE.NoColorSpace;
     },
   );

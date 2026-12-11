@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useLayoutEffect, useRef } from "react";
+import { memo, Suspense, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { Environment, Lightformer } from "@react-three/drei";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
@@ -161,15 +161,29 @@ export const Lighting = memo(function Lighting({
   );
 });
 
+/** Interior HDRI (Poly Haven, CC0), pre-dimmed and clipped: reflections only. */
+const ENV_HDR = "/office/env/interior-512.hdr";
+
 /**
- * The baked reflection environment. Its own component without props: drei
- * captures it again whenever its children change identity, which a parent
- * re-render would do (a cube capture and a PMREM blur, ~250 draw calls).
+ * The baked reflection environment: the room's light panels over a dim
+ * interior HDRI, so metal, glass and gloss pick up a real room's detail.
+ * Its own component without props: drei captures it again whenever its
+ * children change identity, which a parent re-render would do (a cube
+ * capture and a PMREM blur, ~250 draw calls). Until the HDRI has loaded the
+ * panels alone stand in (same resolution, so no shader recompiles).
  */
 const PanelEnvironment = memo(function PanelEnvironment() {
   return (
-    <Environment resolution={256} frames={1}>
-      <color attach="background" args={["#141210"]} />
+    <Suspense fallback={<Panels />}>
+      <Panels files={ENV_HDR} />
+    </Suspense>
+  );
+});
+
+function Panels({ files }: { files?: string }) {
+  return (
+    <Environment resolution={256} frames={1} files={files}>
+      {!files && <color attach="background" args={["#141210"]} />}
       <Lightformer
         form="rect"
         intensity={2.2}
@@ -211,4 +225,4 @@ const PanelEnvironment = memo(function PanelEnvironment() {
       />
     </Environment>
   );
-});
+}

@@ -152,8 +152,11 @@ function mergeable(mesh: THREE.Mesh) {
     !(mesh as THREE.SkinnedMesh).isSkinnedMesh &&
     !(mesh as THREE.InstancedMesh).isInstancedMesh &&
     // blended surfaces are drawn back to front, except additive ones (light
-    // pools, glows), which add up the same in any order
-    (!m.transparent || m.blending === THREE.AdditiveBlending) &&
+    // pools, glows) and multiplied ones (contact shadows), which come out
+    // the same in any order
+    (!m.transparent ||
+      m.blending === THREE.AdditiveBlending ||
+      m.blending === THREE.MultiplyBlending) &&
     !mesh.geometry.morphAttributes.position &&
     mesh.onBeforeRender === PLAIN_BEFORE_RENDER
   );

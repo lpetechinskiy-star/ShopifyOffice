@@ -1,7 +1,6 @@
 "use client";
 
-import {
-  useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { FlaskConical } from "lucide-react";
 import { usePolling } from "@/hooks/use-polling";
@@ -154,7 +153,13 @@ export function OfficePosterFull() {
 }
 
 /** «Офис · работают N из 6» with a live dot. */
-function WorkingPill({ working, total }: { working: number | null; total: number }) {
+function WorkingPill({
+  working,
+  total,
+}: {
+  working: number | null;
+  total: number;
+}) {
   return (
     <div
       className="glass inline-flex h-10 items-center gap-2.5 rounded-full px-4 text-[13px]"
@@ -177,7 +182,11 @@ function WorkingPill({ working, total }: { working: number | null; total: number
         ·
       </span>
       <span className="text-foreground/85 tabular-nums">
-        {working === null ? "загрузка…" : `${plural(working, "работает", "работают", "работают")} ${working} из ${total}`}
+        {working === null
+          ? "загрузка…"
+          : working === 0
+            ? "Сейчас никто не работает"
+            : `${plural(working, "работает", "работают", "работают")} ${working} из ${total}`}
       </span>
     </div>
   );

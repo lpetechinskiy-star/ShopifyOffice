@@ -7,6 +7,7 @@ import { DESK } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { BOOK_COLORS, rng } from "@/components/office3d/textures";
 import { LIVE, NO_MERGE } from "@/components/office3d/static-merge";
+import { ContactBlob } from "@/components/office3d/contact";
 
 /**
  * Workstation furniture. The desk faces the camera: its front panel carries
@@ -22,7 +23,7 @@ export function Desk() {
         radius={0.012}
         smoothness={3}
         position={[0, H - T / 2, 0]}
-        material={m.walnut}
+        material={m.deskWood}
         castShadow
         receiveShadow
       />
@@ -49,16 +50,62 @@ export function Desk() {
           receiveShadow
         />
       ))}
-      {/* warm LED reveal under the top edge */}
-      <mesh position={[0, H - T - 0.012, D / 2 - 0.035]} material={m.warmLight}>
-        <boxGeometry args={[W - 0.14, 0.008, 0.006]} />
+      {/* Warm LED reveal under the top edge: one flat, untextured strip
+          standing 6 mm proud of the panel (no shared depth, so no z-fighting),
+          tall enough to stay a solid line at a distance, and a soft wash on
+          the panel below it instead of a hairline that breaks into dots. */}
+      <mesh
+        position={[0, H - T - 0.011, PANEL_FRONT + 0.006]}
+        material={m.warmLight}
+      >
+        <planeGeometry args={[W - 0.14, 0.014]} />
       </mesh>
+      <mesh
+        position={[0, H - T - 0.018 - WASH_H / 2, PANEL_FRONT + 0.003]}
+        material={ledWash()}
+        geometry={washGeometry(W - 0.14)}
+      />
       {/* thin bronze kick line along the modesty panel */}
-      <mesh position={[0, 0.07, D / 2 - 0.036]} material={m.bronze}>
-        <boxGeometry args={[W - 0.16, 0.006, 0.004]} />
+      <mesh position={[0, 0.07, PANEL_FRONT + 0.004]} material={m.bronze}>
+        <planeGeometry args={[W - 0.16, 0.01]} />
       </mesh>
+      <ContactBlob width={W + 0.35} depth={D + 0.3} />
     </group>
   );
+}
+
+/** Front face of the recessed modesty panel (desk space). */
+const PANEL_FRONT = DESK.depth / 2 - 0.04;
+const WASH_H = 0.16;
+
+let wash: THREE.MeshBasicMaterial | null = null;
+/** The LED's light on the panel: warm, fading downwards, added (glow). */
+function ledWash() {
+  wash ??= new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  return wash;
+}
+const washes = new Map<number, THREE.BufferGeometry>();
+function washGeometry(width: number) {
+  let g = washes.get(width);
+  if (!g) {
+    g = new THREE.PlaneGeometry(width, WASH_H);
+    const pos = g.getAttribute("position");
+    const warm = new THREE.Color("#ffb070");
+    const colors: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const top = pos.getY(i) > 0 ? 0.32 : 0;
+      colors.push(warm.r * top, warm.g * top, warm.b * top);
+    }
+    g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    washes.set(width, g);
+  }
+  return g;
 }
 
 const leathers = new Map<string, THREE.Material>();
@@ -134,8 +181,8 @@ export const Laptop = forwardRef<
     <group ref={ref}>
       <RoundedBox
         args={[0.34, 0.014, 0.235]}
-        radius={0.006}
-        smoothness={2}
+        radius={0.0068}
+        smoothness={4}
         position={[0, 0.007, 0]}
         material={m.darkAluminium}
         castShadow
@@ -151,18 +198,18 @@ export const Laptop = forwardRef<
       <group position={[0, 0.014, 0.115]} rotation={[open - Math.PI / 2, 0, 0]}>
         <RoundedBox
           args={[0.34, 0.225, 0.007]}
-          radius={0.006}
-          smoothness={2}
+          radius={0.0034}
+          smoothness={4}
           position={[0, 0.1125, 0]}
           material={m.brushedMetal}
           castShadow
         />
         <mesh
-          position={[0, 0.1125, -0.0041]}
+          position={[0, 0.1135, -0.0041]}
           rotation={[0, Math.PI, 0]}
           material={screenMaterial}
         >
-          <planeGeometry args={[0.315, 0.2]} />
+          <planeGeometry args={[0.326, 0.208]} />
         </mesh>
         <mesh position={[0, 0.118, 0.0042]} material={markMaterial}>
           <circleGeometry args={[0.012, 24]} />
@@ -243,15 +290,16 @@ export const Monitor = forwardRef<
         <boxGeometry args={[0.04, 0.3, 0.015]} />
       </mesh>
       <RoundedBox
-        args={[0.56, 0.33, 0.025]}
-        radius={0.01}
-        smoothness={2}
+        args={[0.56, 0.33, 0.022]}
+        radius={0.0105}
+        smoothness={4}
         position={[0, 0.34, 0]}
         material={m.blackMetal}
         castShadow
       />
-      <mesh position={[0, 0.34, 0.0131]} material={screenMaterial}>
-        <planeGeometry args={[0.535, 0.305]} />
+      {/* a thin 6 mm bezel; the glass sheen is in the screen material */}
+      <mesh position={[0, 0.34, 0.0116]} material={screenMaterial}>
+        <planeGeometry args={[0.548, 0.318]} />
       </mesh>
     </group>
   );

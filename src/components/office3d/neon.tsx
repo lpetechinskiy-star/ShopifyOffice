@@ -257,7 +257,7 @@ export function NeonSign({ reduced }: { reduced: boolean }) {
       paint(c);
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 8;
+      t.anisotropy = 16;
       return t;
     };
     const tube = canvas(paintTube);

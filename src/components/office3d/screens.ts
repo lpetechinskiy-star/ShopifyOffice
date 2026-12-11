@@ -34,7 +34,7 @@ export function createScreen(): ScreenCanvas | null {
   canvas.height = H;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 16;
   return { canvas, texture };
 }
 

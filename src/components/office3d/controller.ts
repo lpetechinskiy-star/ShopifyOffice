@@ -76,7 +76,9 @@ export interface SceneQuality {
 export const QUALITY: Record<QualityTier, SceneQuality> = {
   high: {
     tier: "high",
-    dpr: [1, 1.75],
+    // the screen's own pixel ratio (the canvas clamps to devicePixelRatio),
+    // 2 on a Retina display; lowered only when the frame rate drops
+    dpr: [1, 2],
     effects: true,
     shadows: true,
     reflections: true,

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { sharpen } from "@/components/office3d/pbr";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -332,6 +333,60 @@ export interface CharacterProps {
   onArrive?: () => void;
 }
 
+/**
+ * Skin and hair, once per loaded avatar: a softer, less plastic skin with a
+ * faint sheen, a warm light bounced up from the desk onto faces and hands,
+ * and hair cards whose cut-out edges blend through MSAA coverage.
+ */
+const dressed = new WeakSet<THREE.Object3D>();
+const skins = new Map<THREE.Material, THREE.Material>();
+
+const BOUNCE = /* glsl */ `
+#include <emissivemap_fragment>
+{
+  vec3 worldUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float down = clamp(0.5 - 0.5 * dot(normal, worldUp), 0.0, 1.0);
+  totalEmissiveRadiance += vec3(1.0, 0.62, 0.4) * diffuseColor.rgb * down * down * 0.16;
+}
+`;
+
+function skin(std: THREE.MeshStandardMaterial) {
+  let out = skins.get(std);
+  if (!out) {
+    const m = new THREE.MeshPhysicalMaterial();
+    THREE.MeshStandardMaterial.prototype.copy.call(m, std);
+    m.defines = { STANDARD: "", PHYSICAL: "" };
+    m.roughness = Math.max(std.roughness, 0.82);
+    m.specularIntensity = 0.35;
+    m.sheen = 0.25;
+    m.sheenRoughness = 0.6;
+    m.sheenColor = new THREE.Color("#ffc9b0");
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        BOUNCE,
+      );
+    };
+    m.customProgramCacheKey = () => "skin-bounce";
+    skins.set(std, (out = m));
+  }
+  return out;
+}
+
+function dress(scene: THREE.Object3D) {
+  if (dressed.has(scene)) return;
+  dressed.add(scene);
+  scene.traverse((c) => {
+    const mesh = c as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    sharpen(mat);
+    if (mat.alphaTest > 0) mat.alphaToCoverage = true;
+    else if (mat.isMeshStandardMaterial && /_(body|head)$/.test(mat.name))
+      mesh.material = skin(mat);
+  });
+}
+
 function Avatar({
   id,
   pose,
@@ -358,6 +413,7 @@ function Avatar({
   });
 
   const model = useMemo(() => {
+    dress(gltf.scene);
     const o = cloneSkinned(gltf.scene);
     o.traverse((c) => {
       const mesh = c as THREE.SkinnedMesh;
