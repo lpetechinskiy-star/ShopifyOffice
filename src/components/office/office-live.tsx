@@ -9,6 +9,7 @@ import { createStore } from "@/lib/store";
 import { useDemoMode } from "@/components/office/demo-mode";
 import type { OfficeSnapshot } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format";
 import { transition } from "@/lib/motion";
 import { getAgentDefinition } from "@/lib/agents/registry";
 import { AGENT_ACTIVITY_LABEL } from "@/lib/domain/agent-status";
@@ -23,36 +24,13 @@ import {
   FullscreenToggle,
   GLASS,
 } from "@/components/office/immersive";
-import { OFFICE_POSTER } from "@/components/office/poster";
+import { OFFICE_POSTER, POSTER_ASPECT } from "@/components/office/poster";
 import { buildDemoSnapshot } from "@/components/office/demo-data";
 import { ErrorPanel } from "@/components/common/error-panel";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
 export const POLL_MS = 4_000;
-
-/**
- * The office before its data arrives: the same frame and the same poster as
- * the stage, so the swap is invisible (no jump in size or brightness).
- */
-export function OfficeSkeleton() {
-  return (
-    <div
-      className="overflow-hidden rounded-[22px] border border-white/[0.06] bg-[#0e0d0c] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"
-      aria-busy="true"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- the LCP image,
-          preloaded by the page; next/image adds nothing here */}
-      <img
-        src={OFFICE_POSTER}
-        alt=""
-        fetchPriority="high"
-        className="block w-full object-cover"
-        style={{ aspectRatio: "2 / 1" }}
-      />
-    </div>
-  );
-}
 
 /**
  * Live office feed. Polls /api/office every few seconds; the snapshot is
@@ -169,7 +147,7 @@ export function OfficePosterFull() {
         alt=""
         fetchPriority="high"
         className="absolute top-1/2 left-0 min-h-full w-full -translate-y-1/2 object-cover"
-        style={{ aspectRatio: "2 / 1" }}
+        style={{ aspectRatio: `${POSTER_ASPECT} / 1` }}
       />
     </div>
   );
@@ -199,7 +177,7 @@ function WorkingPill({ working, total }: { working: number | null; total: number
         ·
       </span>
       <span className="text-foreground/85 tabular-nums">
-        {working === null ? "загрузка…" : `работают ${working} из ${total}`}
+        {working === null ? "загрузка…" : `${plural(working, "работает", "работают", "работают")} ${working} из ${total}`}
       </span>
     </div>
   );

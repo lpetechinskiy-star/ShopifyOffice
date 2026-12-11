@@ -6,7 +6,7 @@ import { Download, Search } from "lucide-react";
 import { AGENTS } from "@/lib/agents/registry";
 import { TASK_STATUSES, TASK_STATUS_LABEL } from "@/lib/domain/task";
 import { TASK_KIND_LABEL, listTasks } from "@/lib/data/tasks";
-import { formatRelative } from "@/lib/format";
+import { count, formatRelative } from "@/lib/format";
 import { PageHeader } from "@/components/layout/page-header";
 import { MissionForm } from "@/components/overview/mission-form";
 import { TaskStatusBadge } from "@/components/common/status-badge";
@@ -90,7 +90,7 @@ async function TaskTable({ searchParams }: { searchParams: PageProps<"/tasks">["
                   </td>
                   <td className="px-3 py-2.5 text-muted-foreground">
                     {TASK_KIND_LABEL[t.kind] ?? t.kind}
-                    {t.children > 0 && <span className="ml-1 text-[11.5px]">· {t.children} шаг.</span>}
+                    {t.children > 0 && <span className="ml-1 text-[11.5px]">· {count(t.children, "шаг", "шага", "шагов")}</span>}
                   </td>
                   <td className="px-3 py-2.5">{t.agentName}</td>
                   <td className="px-3 py-2.5">

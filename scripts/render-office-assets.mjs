@@ -36,7 +36,8 @@ async function shot(url, w, h, wait) {
 await mkdir("public/office", { recursive: true });
 await mkdir("public/portraits", { recursive: true });
 
-const poster = await shot(`${base}/lab/office?idle=1&still=1&noperf`, 2000, 1000, 8_000);
+// 16:10, the shape of a full-screen office (see POSTER_ASPECT)
+const poster = await shot(`${base}/lab/office?idle=1&still=1&noperf`, 2000, 1250, 8_000);
 await sharp(poster).webp({ quality: 82 }).toFile("public/office/poster.webp");
 console.log("poster ✓");
 

@@ -582,6 +582,9 @@ const OfficeCanvas = memo(function OfficeCanvas({
       dpr={[lo, tune.dpr]}
       flat={quality.effects}
       gl={{
+        // opaque: a transparent material must never punch a see-through
+        // hole into the page (the poster lies underneath)
+        alpha: false,
         antialias: !quality.effects,
         powerPreference: "high-performance",
         toneMapping: quality.effects

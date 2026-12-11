@@ -26,3 +26,21 @@ export function formatDuration(ms: number | null): string {
 export function formatPercent(value: number | null): string {
   return value === null ? "—" : `${Math.round(value * 100)}%`;
 }
+
+/**
+ * Russian plural form for a number: plural(1, "товар", "товара", "товаров")
+ * → «товар», 3 → «товара», 5, 11, 0 → «товаров».
+ */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(Math.trunc(n)) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b === 1) return one;
+  if (b >= 2 && b <= 4) return few;
+  return many;
+}
+
+/** The number with its noun: count(3, "шаг", "шага", "шагов") → «3 шага». */
+export function count(n: number, one: string, few: string, many: string): string {
+  return `${n} ${plural(n, one, few, many)}`;
+}

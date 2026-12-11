@@ -13,6 +13,9 @@ test.describe("Shopify AI Command Center", () => {
     await expect(status.getByTestId("sidebar-status-model")).toContainText("Модель");
     await expect(status.getByTestId("sidebar-status-web")).toContainText("Поиск в сети");
     await expect(status.getByTestId("sidebar-status-queue")).toContainText("Очередь");
+    // short words that fit: no worker runs during the tests
+    await expect(status.getByTestId("sidebar-status-queue")).toContainText("не запущена");
+    await expect(status.getByTestId("sidebar-status-model")).toContainText("не запущена");
     await status.hover();
     await expect(page.getByRole("tooltip")).toContainText("SQLite");
     await expect(page.getByRole("tooltip")).toContainText("Подключена");
@@ -157,6 +160,11 @@ test.describe("Shopify AI Command Center", () => {
     await page.goto("/");
     const main = page.locator("main");
     await expect(main.getByTestId("home-title")).toHaveText("Команда готова к работе");
+    await expect(main.getByTestId("home-subtitle")).toContainText("Сейчас никто не работает");
+    await expect(main.getByTestId("home-subtitle")).toContainText("Ничего не ждёт решения");
+    // idle agents: six dark bars, none lit
+    await expect(main.getByTestId("agent-bars").locator("span")).toHaveCount(6);
+    await expect(main.getByTestId("agent-bars").locator("[data-on]")).toHaveCount(0);
     await expect(main.getByTestId("stat-found-value")).toHaveText("0");
     await expect(main.getByTestId("stat-margin-value")).toHaveText("—");
     await expect(main.getByTestId("stat-agents-value")).toContainText("0");
@@ -172,6 +180,9 @@ test.describe("Shopify AI Command Center", () => {
     await main.getByTestId("demo-toggle").click();
     await expect(main.getByTestId("stat-found")).toContainText("Демо");
     await expect(main.getByTestId("best-finds")).toContainText("Щётка для шерсти");
+    await expect(main.getByTestId("home-subtitle")).toContainText("3 агента работают");
+    await expect(main.getByTestId("home-subtitle")).toContainText("2 запроса ждут решения");
+    await expect(main.getByTestId("agent-bars").locator("[data-on]")).toHaveCount(3);
   });
 
   test("office is a full-screen tab: sidebar slides out, Esc and the back button return home", async ({ page }) => {
@@ -182,10 +193,10 @@ test.describe("Shopify AI Command Center", () => {
     await expect(page.locator("aside").first()).toHaveCSS("opacity", "0");
     const layer = page.getByTestId("office-immersive");
     await expect(layer).toBeVisible();
-    await expect(page.getByTestId("office-working-count")).toContainText("работают 0 из 6");
-    await expect(page.getByTestId("office-fullscreen")).toBeVisible();
+    await expect(page.locator("main").getByTestId("office-working-count")).toContainText("работают 0 из 6");
+    await expect(page.locator("main").getByTestId("office-fullscreen")).toBeVisible();
     // the avatar bar opens the same side panel as a click on the desk
-    await page.getByTestId("office-avatar-ad-strategist").click();
+    await page.locator("main").getByTestId("office-avatar-ad-strategist").click();
     await expect(page.getByTestId("agent-sheet")).toContainText("Luna");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("agent-sheet")).toBeHidden();
@@ -194,7 +205,7 @@ test.describe("Shopify AI Command Center", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("html")).not.toHaveAttribute("data-immersive", "");
     await page.goto("/office");
-    await page.getByTestId("office-back").click();
+    await page.locator("main").getByTestId("office-back").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("main").getByTestId("home-title")).toBeVisible();
   });

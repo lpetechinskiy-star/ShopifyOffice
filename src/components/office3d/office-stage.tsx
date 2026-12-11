@@ -45,7 +45,7 @@ import {
 } from "@/components/office3d/command-board";
 import { AgentPortrait } from "@/components/office3d/agent-portrait";
 import { AgentSheet } from "@/components/office3d/agent-sheet";
-import { OFFICE_POSTER } from "@/components/office/poster";
+import { OFFICE_POSTER, POSTER_ASPECT } from "@/components/office/poster";
 import { StatusDot, activityTone } from "@/components/common/status-dot";
 import { ActivityBadge } from "@/components/common/status-badge";
 
@@ -570,6 +570,12 @@ export const OfficeStage = memo(function OfficeStage({
   };
 
   const showCanvas = render.mode === "webgl" && wide;
+  // once the scene has faded in, the poster under it is hidden for good: it
+  // must never show through the canvas
+  const posterGone =
+    showCanvas && ready
+      ? { visibility: "hidden" as const, transition: `visibility 0s ${FADE_IN}s` }
+      : undefined;
 
   return (
     <section
@@ -602,6 +608,7 @@ export const OfficeStage = memo(function OfficeStage({
             aria-hidden
             decoding="async"
             className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
+            style={posterGone}
           />
         )}
         {/* rendered still: shown at once, the loading state and the no-WebGL
@@ -622,7 +629,10 @@ export const OfficeStage = memo(function OfficeStage({
                 "top-1/2 left-0 min-h-full w-full -translate-y-1/2"
               : "inset-0 h-full w-full",
           )}
-          style={fullscreen ? { aspectRatio: `${ASPECT} / 1` } : undefined}
+          style={{
+            ...(fullscreen ? { aspectRatio: `${POSTER_ASPECT} / 1` } : null),
+            ...posterGone,
+          }}
         />
         {showCanvas && (
           <motion.div

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ArrowLeft, CornerDownRight, RotateCcw, Square } from "lucide-react";
 import { getTaskDetail, TASK_KIND_LABEL } from "@/lib/data/tasks";
 import { isFinished } from "@/lib/domain/task";
-import { formatDateTime, formatRelative } from "@/lib/format";
+import { count, formatDateTime, formatRelative } from "@/lib/format";
 import { cancelTaskAction, retryTaskAction } from "@/app/actions/tasks";
 import { ActionButton } from "@/components/common/action-button";
 import { LiveRefresh } from "@/components/common/live-refresh";
@@ -193,7 +193,7 @@ async function TaskContent({ params }: { params: PageProps<"/tasks/[id]">["param
             <SourcesList sources={d.sources} />
           </Section>
 
-          <Section title="Журнал выполнения" description={`${d.logs.length} записей, новые сверху`}>
+          <Section title="Журнал выполнения" description={`${count(d.logs.length, "запись", "записи", "записей")}, новые сверху`}>
             {d.logs.length ? (
               <ol className="max-h-[480px] space-y-1 overflow-y-auto font-mono text-[12px]" data-testid="task-logs">
                 {d.logs.map((l) => (

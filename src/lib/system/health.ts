@@ -1,3 +1,4 @@
+import { count } from "@/lib/format";
 import fs from "node:fs";
 import { db, ensureDbReady } from "@/lib/db";
 import { getDatabaseFilePath, getEnv } from "@/lib/env";
@@ -121,7 +122,7 @@ export async function checkWorker(): Promise<ComponentHealth> {
         id: "worker",
         label: "Worker",
         state: "ok",
-        summary: `Работает · ${info.running} из ${info.maxConcurrent} слотов`,
+        summary: `Работает · ${info.running} из ${count(info.maxConcurrent, "слота", "слотов", "слотов")}`,
         details: {
           pid: beat.pid,
           version: beat.version,

@@ -31,7 +31,8 @@ import {
 } from "lucide-react";
 import { usePolling } from "@/hooks/use-polling";
 import { getAgentDefinition } from "@/lib/agents/registry";
-import { ACTION_NOUN, plural, said } from "@/lib/agents/speech";
+import { ACTION_NOUN, said } from "@/lib/agents/speech";
+import { count, plural } from "@/lib/format";
 import type { AgentOverview } from "@/lib/data/types";
 import type {
   BestFind,
@@ -330,15 +331,17 @@ function Header({
             "Команда готова к работе"
           )}
         </h1>
-        <p className="mt-2.5 text-[14px] text-muted-foreground">
+        <p className="mt-2.5 text-[14px] text-muted-foreground" data-testid="home-subtitle">
           {data ? (
             <>
-              {working} {plural(working, "агент", "агента", "агентов")}{" "}
-              {working === 1 ? "работает" : "работают"},{" "}
+              {working
+                ? `${count(working, "агент", "агента", "агентов")} ${plural(working, "работает", "работают", "работают")}`
+                : "Сейчас никто не работает"}
+              <span className="mx-2 text-muted-foreground/40">·</span>
               <span className={cn(pending > 0 && "text-status-approval")}>
-                {pending}{" "}
-                {plural(pending, "запрос ждёт", "запроса ждут", "запросов ждут")}{" "}
-                решения
+                {pending
+                  ? `${count(pending, "запрос", "запроса", "запросов")} ${plural(pending, "ждёт", "ждут", "ждут")} решения`
+                  : "Ничего не ждёт решения"}
               </span>
               {demo && (
                 <span className="ml-2 align-middle">
@@ -418,7 +421,7 @@ function StatCard({
 
 function AgentBars({ agents }: { agents: AgentOverview[] }) {
   return (
-    <div className="flex h-9 items-end gap-1.5">
+    <div className="flex h-9 items-end gap-1.5" data-testid="agent-bars">
       {agents.map((a) => {
         const on = a.activity === "working";
         const c = agentColor(a.id);
@@ -426,12 +429,12 @@ function AgentBars({ agents }: { agents: AgentOverview[] }) {
           <span
             key={a.id}
             title={getAgentDefinition(a.id)?.name}
-            className="h-full flex-1 rounded-[5px] transition-[opacity,box-shadow] duration-500"
+            data-on={on || undefined}
+            // working: bright in the agent's colour; otherwise a dark grey bar
+            className="h-2 flex-1 rounded-full transition-[background-color,box-shadow] duration-500"
             style={{
-              background: on
-                ? `linear-gradient(180deg, ${c}, ${c}aa)`
-                : `${c}26`,
-              boxShadow: on ? `0 0 14px -3px ${c}` : undefined,
+              backgroundColor: on ? c : "#2e2a27",
+              boxShadow: on ? `0 0 12px -2px ${c}` : undefined,
             }}
           />
         );

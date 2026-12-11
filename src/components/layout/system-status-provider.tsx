@@ -5,7 +5,7 @@ import { usePolling } from "@/hooks/use-polling";
 import { createStore, useStore, type Store } from "@/lib/store";
 import type { SystemHealth } from "@/lib/domain/health";
 
-export type SystemStatusResponse = SystemHealth & { pendingApprovals: number | null; runningTasks: number | null };
+export type SystemStatusResponse = SystemHealth & { pendingApprovals: number | null; runningTasks: number | null; queuedTasks?: number | null };
 
 interface SystemStatusContextValue {
   status: SystemStatusResponse | null;

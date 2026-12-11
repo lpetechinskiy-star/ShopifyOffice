@@ -196,38 +196,45 @@ function NavItems({
 
 type ComponentId = keyof typeof COMPONENT_LABEL;
 
-/** The three lines that matter day to day; the full list is in the tooltip. */
+/**
+ * The three lines that matter day to day, in a word or two each (they must
+ * fit the sidebar); the full list with details is in the tooltip.
+ */
 function useCompactStatus() {
   const components = useSystemStatus((s) => s.status?.components);
-  const running = useSystemStatus((s) => s.status?.runningTasks);
+  const running = useSystemStatus((s) => s.status?.runningTasks) ?? 0;
+  const queued = useSystemStatus((s) => s.status?.queuedTasks) ?? 0;
   const error = useSystemStatus((s) => s.error);
-  const find = (id: ComponentId) => components?.find((x) => x.id === id);
   const line = (
     key: string,
     label: string,
     id: ComponentId,
-    ok: (summary: string) => string,
+    value: (state: string) => string,
   ) => {
-    const c = find(id);
+    const c = components?.find((x) => x.id === id);
     return {
       key,
       label,
       tone: c ? healthTone(c.state) : ("neutral" as const),
-      value: c
-        ? c.state === "ok"
-          ? ok(c.summary)
-          : c.summary
-        : error
-          ? "Нет данных"
-          : "…",
-      hint: c?.hint,
+      value: c ? value(c.state) : error ? "нет данных" : "…",
+      hint: c ? `${COMPONENT_LABEL[id]}: ${c.summary}` : undefined,
     };
   };
   return [
-    line("model", "Модель", "ollama", () => "готова"),
-    line("web", "Поиск в сети", "browser", () => "готов"),
-    line("queue", "Очередь", "worker", () =>
-      running ? `в работе: ${running}` : "пусто",
+    line("model", "Модель", "ollama", (st) =>
+      st === "ok" ? "запущена" : st === "warning" ? "нет модели" : "не запущена",
+    ),
+    line("web", "Поиск в сети", "browser", (st) =>
+      st === "ok" ? "готов" : st === "warning" ? "выключен" : "не готов",
+    ),
+    line("queue", "Очередь", "worker", (st) =>
+      queued
+        ? `${queued} в очереди`
+        : st !== "ok"
+          ? "не запущена"
+          : running
+            ? `${running} в работе`
+            : "пусто",
     ),
   ];
 }
@@ -309,7 +316,9 @@ function SystemFooter({ compact }: { compact: boolean }) {
                 <span className="w-[84px] shrink-0 text-muted-foreground">
                   {l.label}
                 </span>
-                <span className="truncate text-foreground/80">{l.value}</span>
+                <span className="truncate text-foreground/80" title={l.hint}>
+                  {l.value}
+                </span>
               </div>
             ))}
           </div>

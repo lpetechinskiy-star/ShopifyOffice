@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BarChart3, Download } from "lucide-react";
 import { getStatistics, STAT_DAYS } from "@/lib/data/statistics";
-import { formatDuration, formatPercent, formatRelative } from "@/lib/format";
+import { count, formatDuration, formatPercent, formatRelative } from "@/lib/format";
 import { PageHeader } from "@/components/layout/page-header";
 import { Section } from "@/components/common/section";
 import { EmptyState } from "@/components/common/empty-state";
@@ -51,7 +51,7 @@ async function StatisticsContent() {
         <Tile label="Отчётов" value={t.reports} note={`рекл. концепций: ${t.concepts}`} />
       </div>
 
-      <Section title={`Завершённые задачи за ${STAT_DAYS} дней`} description="По дате завершения. Родительские задачи миссий не учитываются — только шаги агентов.">
+      <Section title={`Завершённые задачи за ${count(STAT_DAYS, "день", "дня", "дней")}`} description="По дате завершения. Родительские задачи миссий не учитываются — только шаги агентов.">
         <DailyChart data={s.days} />
       </Section>
 

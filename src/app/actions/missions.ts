@@ -1,5 +1,6 @@
 "use server";
 
+import { count } from "@/lib/format";
 import "@/lib/zod-ru";
 import { refresh } from "next/cache";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export async function createMission(_prev: MissionState, form: FormData): Promis
     const res = await createWorkflowFromGoal({ goal: parsed.data.goal, intent: parsed.data.intent, urls: parsed.data.urls });
     refresh();
     const planning = res.planning === "keywords" ? " Модель недоступна — тип задачи определён по ключевым словам." : "";
-    return { ok: true, message: `Миссия создана: ${res.steps} шагов в очереди.${planning}`, workflowId: res.workflowId, fieldErrors: {} };
+    return { ok: true, message: `Миссия создана: ${count(res.steps, "шаг", "шага", "шагов")} в очереди.${planning}`, workflowId: res.workflowId, fieldErrors: {} };
   } catch (err) {
     if (err instanceof DuplicateTaskError) {
       return { ok: false, message: "Такая миссия уже выполняется.", workflowId: err.existingId, fieldErrors: {} };

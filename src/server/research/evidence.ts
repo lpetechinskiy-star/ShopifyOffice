@@ -1,3 +1,4 @@
+import { count } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getSettings } from "@/server/settings";
 import { fetchPage, normalizeUrl, type FetchedPage } from "@/server/research/browser";
@@ -67,7 +68,7 @@ export async function collectEvidence(opts: CollectOptions): Promise<Evidence[]>
   }
   for (const q of opts.queries ?? []) {
     const hits = await webSearch(q, opts.signal);
-    if (hits.length) await opts.log(`Поиск «${q}»: ${hits.length} результатов`);
+    if (hits.length) await opts.log(`Поиск «${q}»: ${count(hits.length, "результат", "результата", "результатов")}`);
     for (const h of hits) targets.push({ url: h.url, title: h.title, snippet: h.snippet, method: "search" });
   }
   const unique = targets.filter((t, i) => targets.findIndex((x) => x.url === t.url) === i).slice(0, maxPages);
