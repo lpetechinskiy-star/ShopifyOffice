@@ -651,12 +651,79 @@ function Lounge() {
   );
 }
 
+/**
+ * Area rug under the middle column of desks: a wool field inside a darker
+ * border, one mesh (vertex colours tint the carpet texture). It runs towards
+ * the camera so the front of the frame is not bare parquet.
+ */
+const RUG = { x: 0, z: 0.55, w: 4.2, d: 6.7, border: 0.26 } as const;
+
+function AreaRug() {
+  const geometry = useMemo(() => {
+    const { w, d, border: b } = RUG;
+    const field = new THREE.Color("#b09a80");
+    const edge = new THREE.Color("#3e3129");
+    const quads: THREE.BufferGeometry[] = [];
+    // x0, z0, x1, z1 in rug space; the field and four border strips
+    const parts: [number, number, number, number, THREE.Color][] = [
+      [-w / 2 + b, -d / 2 + b, w / 2 - b, d / 2 - b, field],
+      [-w / 2, -d / 2, w / 2, -d / 2 + b, edge],
+      [-w / 2, d / 2 - b, w / 2, d / 2, edge],
+      [-w / 2, -d / 2 + b, -w / 2 + b, d / 2 - b, edge],
+      [w / 2 - b, -d / 2 + b, w / 2, d / 2 - b, edge],
+    ];
+    for (const [x0, z0, x1, z1, c] of parts) {
+      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+      g.rotateX(-Math.PI / 2);
+      g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      // texture coordinates in metres so the weave has one scale everywhere
+      const pos = g.attributes.position;
+      const uv = g.attributes.uv;
+      const col = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, pos.getX(i) / 1.4, pos.getZ(i) / 1.4);
+        c.toArray(col, i * 3);
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      quads.push(g);
+    }
+    return mergeGeometries(quads)!;
+  }, []);
+  const material = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        ...pbr("wool", [1, 1]),
+        vertexColors: true,
+        roughness: 1,
+        aoMapIntensity: 0.6,
+        envMapIntensity: 0.3,
+        // above the floor (and its near-camera overlay) without z-fighting
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    [],
+  );
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      position={[RUG.x, 0.004, RUG.z]}
+      receiveShadow
+    />
+  );
+}
+
 const TALL_PLANTS: Placement[] = [
+  // foreground, at the left edge of the home view
+  { position: [-4.9, 0, 3.6], rotationY: 1.1, scale: 1.5 },
   { position: [-7.0, 0, 0.6], rotationY: 0.4, scale: 1.45 },
   { position: [6.85, 0, -3.65], rotationY: 2.1, scale: 1.55 },
   { position: [7.0, 0, 3.4], rotationY: 4.0, scale: 1.35 },
 ];
 const LEAFY_PLANTS: Placement[] = [
+  // foreground, at the right edge of the home view
+  { position: [4.35, 0, 2.95], rotationY: 0.9, scale: 1.4 },
   { position: [-2.55, 0, -3.95], rotationY: 0.3, scale: 1.25 },
   { position: [2.55, 0, -3.95], rotationY: 2.6, scale: 1.2 },
 ];
@@ -689,6 +756,7 @@ export function Room({
   return (
     <group>
       <Floor reflections={reflections} />
+      <AreaRug />
       <BackWall />
       <WindowWall lowDetail={lowDetail} />
       <RightWall />

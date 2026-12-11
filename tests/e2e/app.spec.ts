@@ -23,6 +23,31 @@ test.describe("Shopify AI Command Center", () => {
     await expect(screen).not.toContainText("ДЕМО");
   });
 
+  test("agent name plates never overlap, and each opens its own agent", async ({ page }) => {
+    for (const width of [1440, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/office?office=poster");
+      const main = page.locator("main");
+      await expect(main.getByTestId("plate-store-manager")).toBeVisible();
+      const boxes = [];
+      for (const id of AGENTS) {
+        const box = await main.getByTestId(`plate-${id}`).boundingBox();
+        expect(box, id).not.toBeNull();
+        boxes.push({ id, ...box! });
+      }
+      for (const a of boxes)
+        for (const b of boxes) {
+          if (a.id >= b.id) continue;
+          const apart =
+            a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+          expect(apart, `${a.id} overlaps ${b.id} at ${width}px`).toBe(true);
+        }
+    }
+    // a nearer desk's hit area covers part of Theo's desk: his name still opens Theo
+    await page.locator("main").getByTestId("plate-market-analyst").click();
+    await expect(page.getByTestId("agent-sheet")).toContainText("Theo");
+  });
+
   test("clicking a workstation opens a side panel, then the agent page", async ({ page }) => {
     await page.goto("/office");
     await expect(page.locator("main").getByTestId("plate-profit-analyst")).toHaveText("Felix");
