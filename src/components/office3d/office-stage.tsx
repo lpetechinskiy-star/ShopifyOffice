@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
@@ -23,6 +24,7 @@ import { useStore } from "@/lib/store";
 import { duration, ease, pop } from "@/lib/motion";
 import { CAMERA } from "@/components/office3d/layout";
 import {
+  fitFov,
   lookAtCamera,
   projectScene,
   quadTransform,
@@ -332,6 +334,14 @@ function LiveBoard({
 
 const NO_AGENTS: AgentOverview[] = [];
 
+/** What a full-screen page draws over the office can do with it. */
+export interface OfficeOverlayApi {
+  agents: AgentOverview[];
+  selected: AgentId | null;
+  /** opens the agent's side panel, as a click on their desk does */
+  open: (id: AgentId) => void;
+}
+
 /* ------------------------------------------------------------------ */
 /* Stage                                                               */
 /* ------------------------------------------------------------------ */
@@ -344,9 +354,14 @@ const NO_AGENTS: AgentOverview[] = [];
 export const OfficeStage = memo(function OfficeStage({
   store,
   roster = true,
+  fullscreen = false,
+  overlay,
 }: {
   store: OfficeStore;
   roster?: boolean;
+  /** fill the parent (a full-screen page) instead of a 2:1 card */
+  fullscreen?: boolean;
+  overlay?: (api: OfficeOverlayApi) => ReactNode;
 }) {
   const router = useRouter();
   const reduced = useReducedMotion() ?? false;
@@ -443,7 +458,12 @@ export const OfficeStage = memo(function OfficeStage({
     if (!w || !h) return;
     apply(
       projectScene(
-        lookAtCamera(CAMERA.position, CAMERA.target, CAMERA.fov, w / h),
+        lookAtCamera(
+          CAMERA.position,
+          CAMERA.target,
+          fitFov(CAMERA.fov, w / h),
+          w / h,
+        ),
         w,
         h,
       ),
@@ -502,11 +522,8 @@ export const OfficeStage = memo(function OfficeStage({
     [ctl, router],
   );
 
-  /** A click on an agent opens the side panel; modified clicks keep the link. */
-  const select = useCallback(
-    (e: MouseEvent<HTMLElement>, id: AgentId) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-      e.preventDefault();
+  const openAgent = useCallback(
+    (id: AgentId) => {
       setHovered(null);
       // the camera leans towards the chosen desk while its panel is open
       ctl.hover(id);
@@ -514,6 +531,16 @@ export const OfficeStage = memo(function OfficeStage({
       router.prefetch(`/agents/${id}`);
     },
     [ctl, router],
+  );
+
+  /** A click on an agent opens the side panel; modified clicks keep the link. */
+  const select = useCallback(
+    (e: MouseEvent<HTMLElement>, id: AgentId) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      openAgent(id);
+    },
+    [openAgent],
   );
   const onReady = useCallback(() => setReady(true), []);
 
@@ -551,13 +578,32 @@ export const OfficeStage = memo(function OfficeStage({
       data-testid="ai-office"
       data-render={render.mode === "webgl" ? render.quality.tier : render.mode}
       data-people={showCanvas ? seated : undefined}
-      className="@container relative overflow-hidden rounded-[22px] border border-white/[0.06] bg-[#0e0d0c] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"
+      className={cn(
+        "@container overflow-hidden bg-[#0e0d0c]",
+        fullscreen
+          ? "absolute inset-0"
+          : "relative rounded-[22px] border border-white/[0.06] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]",
+      )}
     >
       <div
         ref={stage}
-        className={cn("relative w-full", !wide && "hidden")}
-        style={{ aspectRatio: `${ASPECT} / 1` }}
+        className={cn(
+          fullscreen ? "absolute inset-0" : "relative w-full",
+          !wide && "hidden",
+        )}
+        style={fullscreen ? undefined : { aspectRatio: `${ASPECT} / 1` }}
       >
+        {fullscreen && (
+          // fills the bands above and below the poster on tall screens
+          // eslint-disable-next-line @next/next/no-img-element -- decorative
+          <img
+            src={OFFICE_POSTER}
+            alt=""
+            aria-hidden
+            decoding="async"
+            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
+          />
+        )}
         {/* rendered still: shown at once, the loading state and the no-WebGL
             fallback. The scene fades in over it once its room is drawn, so
             there is never an empty (black) canvas on screen. */}
@@ -569,7 +615,14 @@ export const OfficeStage = memo(function OfficeStage({
           aria-hidden
           fetchPriority="high"
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
+          className={cn(
+            "absolute object-cover",
+            fullscreen
+              ? // full width, centred: the frame the camera keeps (fitFov)
+                "top-1/2 left-0 min-h-full w-full -translate-y-1/2"
+              : "inset-0 h-full w-full",
+          )}
+          style={fullscreen ? { aspectRatio: `${ASPECT} / 1` } : undefined}
         />
         {showCanvas && (
           <motion.div
@@ -655,7 +708,12 @@ export const OfficeStage = memo(function OfficeStage({
 
       {/* narrow containers: the board plus a roster */}
       {!wide && (
-        <div className="space-y-3 p-3">
+        <div
+          className={cn(
+            "space-y-3 p-3",
+            fullscreen && "absolute inset-0 overflow-y-auto pt-20 pb-32",
+          )}
+        >
           <div className="overflow-hidden rounded-[12px]">
             <LiveBoard store={store} compact />
           </div>
@@ -689,6 +747,8 @@ export const OfficeStage = memo(function OfficeStage({
           )}
         </div>
       )}
+
+      {overlay?.({ agents, selected, open: openAgent })}
 
       <AgentSheet
         agent={selectedAgent}

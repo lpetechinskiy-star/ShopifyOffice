@@ -46,7 +46,7 @@ import {
   paintScreen,
   screenLevel,
 } from "@/components/office3d/screens";
-import { projectScene } from "@/components/office3d/projection";
+import { fitFov, projectScene } from "@/components/office3d/projection";
 import { trackRenderer } from "@/components/office3d/renderer-release";
 import { StaticMerge } from "@/components/office3d/static-merge";
 import {
@@ -235,7 +235,7 @@ function CameraRig({
     lastKey: "",
   });
 
-  useFrame((_, rawDt) => {
+  useFrame((frame, rawDt) => {
     const r = rig.current;
     const dt = Math.min(rawDt, 0.1);
     if (view) {
@@ -285,6 +285,14 @@ function CameraRig({
     r.tgt.z = THREE.MathUtils.damp(r.tgt.z, r.wantTgt.z, k, dt);
     camera.position.copy(r.pos);
     camera.lookAt(r.tgt);
+    // a frame taller than the composition opens up instead of cropping desks
+    const persp = frame.camera as THREE.PerspectiveCamera;
+    const fov = view ? view.fov : fitFov(CAMERA.fov, size.width / size.height);
+    if (Math.abs(persp.fov - fov) > 1e-3) {
+      persp.fov = fov;
+      persp.updateProjectionMatrix();
+      r.lastKey = "";
+    }
 
     if (ctl.focus) {
       if (!r.arrived && r.pos.distanceTo(r.wantPos) < 0.12) {
@@ -591,6 +599,9 @@ const OfficeCanvas = memo(function OfficeCanvas({
         camera.layers.enable(NOT_REFLECTED);
         camera.lookAt(...(view?.target ?? CAMERA.target));
       }}
+      // sizes from layout (offsetWidth), not the box on screen: the office
+      // enters with a slight zoom, which must not leak into the canvas size
+      resize={{ offsetSize: true }}
       aria-hidden
     >
       <color attach="background" args={["#0e0d0c"]} />

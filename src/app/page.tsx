@@ -1,22 +1,28 @@
 import { Suspense } from "react";
-import { OfficeSection } from "@/components/office/office-section";
-import { preload } from "react-dom";
-import { OfficeSkeleton } from "@/components/office/office-live";
-import { OFFICE_POSTER } from "@/components/office/poster";
+import { connection } from "next/server";
+import { unstable_rethrow } from "next/navigation";
+import { getHomeSnapshot } from "@/lib/data/home";
+import type { HomeSnapshot } from "@/lib/data/home-types";
+import { HomeLive, HomeSkeleton } from "@/components/overview/home";
+
+/** Server-renders the first figures, then the client keeps them live. */
+async function HomeSection() {
+  await connection();
+  let initial: HomeSnapshot | null = null;
+  try {
+    initial = await getHomeSnapshot();
+  } catch (err) {
+    unstable_rethrow(err);
+    // the client asks /api/home again and shows the error with a fix hint
+    console.error("[home] initial snapshot failed", err);
+  }
+  return <HomeLive initial={initial} />;
+}
 
 export default function OverviewPage() {
-  // the poster is the first thing painted (and the LCP): fetch it at once
-  preload(OFFICE_POSTER, { as: "image", fetchPriority: "high" });
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-6">
-          <div className="h-[120px]" aria-hidden />
-          <OfficeSkeleton />
-        </div>
-      }
-    >
-      <OfficeSection variant="overview" />
+    <Suspense fallback={<HomeSkeleton />}>
+      <HomeSection />
     </Suspense>
   );
 }

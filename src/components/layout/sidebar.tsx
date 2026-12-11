@@ -149,6 +149,11 @@ function NavItems({
                     {!compact && (
                       <span className="relative truncate">{item.label}</span>
                     )}
+                    {!compact && item.href === "/office" && (
+                      <span className="relative rounded-[5px] border border-brand/30 bg-brand/10 px-1 font-mono text-[9.5px] leading-[15px] font-semibold tracking-wider text-brand">
+                        3D
+                      </span>
+                    )}
                     {!compact && counter && (
                       <span
                         className={cn(
@@ -189,10 +194,71 @@ function NavItems({
   );
 }
 
+type ComponentId = keyof typeof COMPONENT_LABEL;
+
+/** The three lines that matter day to day; the full list is in the tooltip. */
+function useCompactStatus() {
+  const components = useSystemStatus((s) => s.status?.components);
+  const running = useSystemStatus((s) => s.status?.runningTasks);
+  const error = useSystemStatus((s) => s.error);
+  const find = (id: ComponentId) => components?.find((x) => x.id === id);
+  const line = (
+    key: string,
+    label: string,
+    id: ComponentId,
+    ok: (summary: string) => string,
+  ) => {
+    const c = find(id);
+    return {
+      key,
+      label,
+      tone: c ? healthTone(c.state) : ("neutral" as const),
+      value: c
+        ? c.state === "ok"
+          ? ok(c.summary)
+          : c.summary
+        : error
+          ? "Нет данных"
+          : "…",
+      hint: c?.hint,
+    };
+  };
+  return [
+    line("model", "Модель", "ollama", () => "готова"),
+    line("web", "Поиск в сети", "browser", () => "готов"),
+    line("queue", "Очередь", "worker", () =>
+      running ? `в работе: ${running}` : "пусто",
+    ),
+  ];
+}
+
+function FullStatus() {
+  const components = useSystemStatus((s) => s.status?.components);
+  return (
+    <div className="space-y-1 py-0.5">
+      {(["ollama", "database", "worker", "browser"] as const).map((id) => {
+        const c = components?.find((x) => x.id === id);
+        return (
+          <div key={id} className="flex items-center gap-2 text-[12px]">
+            <StatusDot
+              tone={c ? healthTone(c.state) : "neutral"}
+              className="size-1.5"
+            />
+            <span className="w-[70px] shrink-0 opacity-70">
+              {COMPONENT_LABEL[id]}
+            </span>
+            <span>{c?.summary ?? "…"}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function SystemFooter({ compact }: { compact: boolean }) {
   const overall = useSystemStatus((s) => s.status?.overall);
-  const components = useSystemStatus((s) => s.status?.components);
   const error = useSystemStatus((s) => s.error);
+  const lines = useCompactStatus();
   const overallTone = error ? "error" : healthTone(overall);
   const overallLabel = error
     ? "Сервер недоступен"
@@ -212,49 +278,51 @@ function SystemFooter({ compact }: { compact: boolean }) {
             <span className="sr-only">Статус системы</span>
           </Link>
         </TooltipTrigger>
-        <TooltipContent side="right">{overallLabel}</TooltipContent>
+        <TooltipContent side="right">
+          <div className="mb-1 font-medium">{overallLabel}</div>
+          <FullStatus />
+        </TooltipContent>
       </Tooltip>
     );
   }
 
   return (
-    <Link
-      href="/settings#system"
-      className="block rounded-[14px] border border-white/[0.05] bg-[linear-gradient(180deg,oklch(1_0_0/0.03),oklch(1_0_0/0.01))] p-3 transition-colors hover:bg-white/[0.04]"
-      data-testid="sidebar-system"
-    >
-      <div className="mb-2 flex items-center gap-2 text-[12px] font-medium">
-        <StatusDot tone={overallTone} pulse={overallTone === "error"} />
-        {overallLabel}
-      </div>
-      <div className="space-y-1.5">
-        {(["ollama", "database", "worker", "browser"] as const).map((id) => {
-          const c = components?.find((x) => x.id === id);
-          return (
-            <div
-              key={id}
-              className="flex items-center gap-2 text-[12px]"
-              title={c?.hint}
-            >
-              <StatusDot
-                tone={c ? healthTone(c.state) : "neutral"}
-                className="size-1.5"
-              />
-              <span className="w-[68px] shrink-0 text-muted-foreground">
-                {COMPONENT_LABEL[id]}
-              </span>
-              <span className="truncate text-foreground/80">
-                {c?.summary ?? (error ? "Нет данных" : "…")}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.05] pt-2 font-mono text-[10.5px] text-muted-foreground/60">
-        <span>v{APP_VERSION}</span>
-        <span>локально · без облака</span>
-      </div>
-    </Link>
+    <Tooltip delayDuration={350}>
+      <TooltipTrigger asChild>
+        <Link
+          href="/settings#system"
+          className="block rounded-[14px] border border-white/[0.05] bg-[linear-gradient(180deg,oklch(1_0_0/0.03),oklch(1_0_0/0.01))] p-3 transition-colors hover:bg-white/[0.04]"
+          data-testid="sidebar-system"
+        >
+          <div className="mb-2 flex items-center gap-2 text-[12px] font-medium">
+            <StatusDot tone={overallTone} pulse={overallTone === "error"} />
+            {overallLabel}
+          </div>
+          <div className="space-y-1.5">
+            {lines.map((l) => (
+              <div
+                key={l.key}
+                className="flex items-center gap-2 text-[12px]"
+                data-testid={`sidebar-status-${l.key}`}
+              >
+                <StatusDot tone={l.tone} className="size-1.5" />
+                <span className="w-[84px] shrink-0 text-muted-foreground">
+                  {l.label}
+                </span>
+                <span className="truncate text-foreground/80">{l.value}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.05] pt-2 font-mono text-[10.5px] text-muted-foreground/60">
+            <span>v{APP_VERSION}</span>
+            <span>локально · без облака</span>
+          </div>
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right" align="end" className="max-w-[320px]">
+        <FullStatus />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -282,10 +350,10 @@ function SidebarBody({
 export function Sidebar() {
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 border-r border-sidebar-border bg-[linear-gradient(180deg,var(--sidebar),oklch(0.128_0.005_60))] lg:block">
+      <aside className="immersive-slide sticky top-0 hidden h-dvh w-[260px] shrink-0 border-r border-sidebar-border bg-[linear-gradient(180deg,var(--sidebar),oklch(0.128_0.005_60))] lg:block">
         <SidebarBody compact={false} />
       </aside>
-      <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 border-r border-sidebar-border bg-sidebar md:block lg:hidden">
+      <aside className="immersive-slide sticky top-0 hidden h-dvh w-16 shrink-0 border-r border-sidebar-border bg-sidebar md:block lg:hidden">
         <SidebarBody compact />
       </aside>
     </>
@@ -295,7 +363,7 @@ export function Sidebar() {
 export function MobileTopBar() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="sticky top-0 z-40 flex h-12 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur md:hidden">
+    <div className="immersive-slide immersive-slide-up sticky top-0 z-40 flex h-12 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur md:hidden">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
           className="-ml-1 rounded-md p-1.5 hover:bg-accent"

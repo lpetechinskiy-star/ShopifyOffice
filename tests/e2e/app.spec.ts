@@ -7,8 +7,15 @@ test.describe("Shopify AI Command Center", () => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Основная навигация" }).first();
     await expect(nav.getByRole("link")).toHaveCount(13);
-    await expect(page.getByText("SQLite").first()).toBeVisible();
-    await expect(page.getByText("Подключена").first()).toBeVisible();
+    await expect(nav.getByRole("link", { name: /Офис/ })).toContainText("3D");
+    // compact status: model, web search, queue; the full list on hover
+    const status = page.getByTestId("sidebar-system");
+    await expect(status.getByTestId("sidebar-status-model")).toContainText("Модель");
+    await expect(status.getByTestId("sidebar-status-web")).toContainText("Поиск в сети");
+    await expect(status.getByTestId("sidebar-status-queue")).toContainText("Очередь");
+    await status.hover();
+    await expect(page.getByRole("tooltip")).toContainText("SQLite");
+    await expect(page.getByRole("tooltip")).toContainText("Подключена");
   });
 
   test("office shows six idle agents when no tasks exist (no fake work)", async ({ page }) => {
@@ -84,7 +91,7 @@ test.describe("Shopify AI Command Center", () => {
   });
 
   test("ambient light stays decorative: hero shader and cursor glow never take input", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/market");
     const backdrop = page.locator("main .ambient-shader").first();
     await expect(backdrop).toHaveAttribute("aria-hidden", "true");
     await expect(backdrop).toHaveCSS("pointer-events", "none");
@@ -93,8 +100,10 @@ test.describe("Shopify AI Command Center", () => {
     await page.mouse.move(640, 200, { steps: 5 });
     const glow = page.getByTestId("cursor-glow");
     await expect(glow).toHaveCSS("pointer-events", "none");
-    await page.locator("main").getByRole("link", { name: "Новая миссия" }).click();
-    await expect(page).toHaveURL(/#mission$/);
+    await page.goto("/");
+    await page.mouse.move(640, 200, { steps: 3 });
+    await page.locator("main").getByTestId("new-mission").click();
+    await expect(page.getByTestId("mission-form")).toBeVisible();
   });
 
   test("agent settings validate input and persist to SQLite", async ({ page }) => {
@@ -144,12 +153,50 @@ test.describe("Shopify AI Command Center", () => {
     expect(["ok", "not_configured", "warning"]).toContain(state.browser);
   });
 
-  test("overview KPIs come from SQLite and start at zero", async ({ page }) => {
+  test("home figures come from SQLite: honest empty states, no 3D", async ({ page }) => {
     await page.goto("/");
-    const kpis = page.locator("main").getByTestId("kpi-row");
-    await expect(kpis).toBeVisible();
-    await expect(kpis.getByTestId("kpi-tasks-today")).toContainText("0");
-    await expect(page.locator("main").getByTestId("system-bar")).toContainText("SQLite");
+    const main = page.locator("main");
+    await expect(main.getByTestId("home-title")).toHaveText("Команда готова к работе");
+    await expect(main.getByTestId("stat-found-value")).toHaveText("0");
+    await expect(main.getByTestId("stat-margin-value")).toHaveText("—");
+    await expect(main.getByTestId("stat-agents-value")).toContainText("0");
+    await expect(main.getByTestId("best-finds")).toContainText("Пока нет находок — запустите миссию");
+    await expect(main.getByTestId("team").getByRole("link")).toHaveCount(7);
+    await expect(main.getByTestId("team")).toContainText("Свободна");
+    await expect(main.getByTestId("path-found")).toContainText("0");
+    await expect(main.getByTestId("ai-office")).toHaveCount(0);
+    // three.js (it registers window.__THREE__ when loaded) never loads on the home page
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => "__THREE__" in window)).toBe(false);
+    // demo figures are labelled
+    await main.getByTestId("demo-toggle").click();
+    await expect(main.getByTestId("stat-found")).toContainText("Демо");
+    await expect(main.getByTestId("best-finds")).toContainText("Щётка для шерсти");
+  });
+
+  test("office is a full-screen tab: sidebar slides out, Esc and the back button return home", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("main").getByTestId("open-office").click();
+    await expect(page).toHaveURL(/\/office$/);
+    await expect(page.locator("html")).toHaveAttribute("data-immersive", "");
+    await expect(page.locator("aside").first()).toHaveCSS("opacity", "0");
+    const layer = page.getByTestId("office-immersive");
+    await expect(layer).toBeVisible();
+    await expect(page.getByTestId("office-working-count")).toContainText("работают 0 из 6");
+    await expect(page.getByTestId("office-fullscreen")).toBeVisible();
+    // the avatar bar opens the same side panel as a click on the desk
+    await page.getByTestId("office-avatar-ad-strategist").click();
+    await expect(page.getByTestId("agent-sheet")).toContainText("Luna");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("agent-sheet")).toBeHidden();
+    await expect(page).toHaveURL(/\/office$/);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator("html")).not.toHaveAttribute("data-immersive", "");
+    await page.goto("/office");
+    await page.getByTestId("office-back").click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator("main").getByTestId("home-title")).toBeVisible();
   });
 
   test("statistics show an honest empty state without data", async ({ page }) => {
@@ -159,7 +206,8 @@ test.describe("Shopify AI Command Center", () => {
 
   test("a mission becomes a queued DAG that can be cancelled", async ({ page }) => {
     await page.goto("/");
-    const form = page.locator("main").getByTestId("mission-form");
+    await page.locator("main").getByTestId("new-mission").click();
+    const form = page.getByTestId("mission-form");
     await form.getByRole("textbox").first().fill("Найди товары для владельцев собак для рынка США");
     await form.getByRole("button", { name: "Запустить" }).click();
     await expect(form.getByRole("status")).toContainText("Миссия создана", { timeout: 90_000 });

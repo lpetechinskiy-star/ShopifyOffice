@@ -65,6 +65,20 @@ function norm(a: Vec3): Vec3 {
   return [a[0] / l, a[1] / l, a[2] / l];
 }
 
+/** The aspect the office is composed for (the poster is rendered at it). */
+export const DESIGN_ASPECT = 2;
+
+/**
+ * Vertical field of view that keeps the composed width in frame: on a frame
+ * narrower than the design aspect the camera opens up vertically instead of
+ * cropping the outer desks; on a wider one it keeps the vertical view.
+ */
+export function fitFov(fovDeg: number, aspect: number): number {
+  if (!(aspect > 0) || aspect >= DESIGN_ASPECT) return fovDeg;
+  const half = Math.tan((fovDeg * Math.PI) / 360) * (DESIGN_ASPECT / aspect);
+  return (Math.atan(half) * 360) / Math.PI;
+}
+
 /** The camera a perspective lookAt produces (as three's PerspectiveCamera). */
 export function lookAtCamera(
   eye: Vec3,
