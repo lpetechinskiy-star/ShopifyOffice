@@ -370,7 +370,7 @@ export function OfficeStage({
   };
 
   /** A click on an agent opens the side panel; modified clicks keep the link. */
-  const select = (e: MouseEvent<HTMLAnchorElement>, id: AgentId) => {
+  const select = (e: MouseEvent<HTMLElement>, id: AgentId) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     setHovered(null);
@@ -494,7 +494,12 @@ export function OfficeStage({
                 if (el) plates.current.set(agent.id, el);
                 else plates.current.delete(agent.id);
               }}
-              className="pointer-events-none absolute top-0 left-0 z-30"
+              // a nearer desk's hit area can overlap a farther agent's name: the
+              // name sits above every hit area, so clicking it opens that agent
+              onClick={(e) => select(e, agent.id)}
+              onMouseEnter={() => setHover(agent.id)}
+              onMouseLeave={() => hovered === agent.id && setHover(null)}
+              className="absolute top-0 left-0 z-30 cursor-pointer"
             >
               <Plate
                 agent={agent}
