@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { Billboard, Sparkles } from "@react-three/drei";
 import { ROOM } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
+import { RIGID } from "@/components/office3d/static-merge";
 
 /**
  * Small living details. Everything here is deliberately cheap: no extra
@@ -245,28 +246,13 @@ export function SunBeam({ dust }: { dust: boolean }) {
 /* Wall clock showing the real local time                              */
 /* ------------------------------------------------------------------ */
 
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
 export function WallClock() {
   const m = materials();
   const hour = useRef<THREE.Group>(null);
   const minute = useRef<THREE.Group>(null);
   const second = useRef<THREE.Group>(null);
-  const ticks = useMemo(() => {
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mesh = new THREE.InstancedMesh(geo, m.blackMetal, 12);
-    const mat4 = new THREE.Matrix4();
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const major = i % 3 === 0;
-      const r = 0.155;
-      mat4.compose(
-        new THREE.Vector3(Math.sin(a) * r, Math.cos(a) * r, 0.006),
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -a),
-        new THREE.Vector3(major ? 0.008 : 0.004, major ? 0.03 : 0.018, 0.002),
-      );
-      mesh.setMatrixAt(i, mat4);
-    }
-    return mesh;
-  }, [m.blackMetal]);
 
   useFrame(() => {
     const now = new Date();
@@ -286,19 +272,34 @@ export function WallClock() {
       <mesh position={[0, 0, 0.018]} material={m.clockFace}>
         <circleGeometry args={[0.185, 48]} />
       </mesh>
-      <primitive object={ticks} position={[0, 0, 0.018]} />
+      {/* hour marks: static, merged with the rim */}
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2;
+        const major = i % 3 === 0;
+        return (
+          <mesh
+            key={i}
+            position={[Math.sin(a) * 0.155, Math.cos(a) * 0.155, 0.024]}
+            rotation={[0, 0, -a]}
+            scale={[major ? 0.008 : 0.004, major ? 0.03 : 0.018, 0.002]}
+            material={m.blackMetal}
+            geometry={unitBox}
+          />
+        );
+      })}
       <group position={[0, 0, 0.024]}>
-        <group ref={hour}>
+        {/* each hand turns as one rigid piece of the merged clock */}
+        <group ref={hour} userData={RIGID}>
           <mesh position={[0, 0.045, 0]} material={m.blackMetal}>
             <boxGeometry args={[0.012, 0.1, 0.003]} />
           </mesh>
         </group>
-        <group ref={minute} position={[0, 0, 0.003]}>
+        <group ref={minute} position={[0, 0, 0.003]} userData={RIGID}>
           <mesh position={[0, 0.065, 0]} material={m.blackMetal}>
             <boxGeometry args={[0.008, 0.145, 0.003]} />
           </mesh>
         </group>
-        <group ref={second} position={[0, 0, 0.006]}>
+        <group ref={second} position={[0, 0, 0.006]} userData={RIGID}>
           <mesh position={[0, 0.05, 0]} material={m.clockHand}>
             <boxGeometry args={[0.003, 0.15, 0.002]} />
           </mesh>

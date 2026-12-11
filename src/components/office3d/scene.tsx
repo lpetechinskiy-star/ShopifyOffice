@@ -2,9 +2,10 @@
 
 import {
   Suspense,
+  memo,
+  type ReactNode,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -22,7 +23,7 @@ import {
 import { ToneMappingMode } from "postprocessing";
 import { AGENTS, getAgentDefinition } from "@/lib/agents/registry";
 import type { AgentActivity } from "@/lib/domain/agent-status";
-import type { OfficeSnapshot } from "@/lib/data/types";
+import { useStore } from "@/lib/store";
 import {
   CAMERA,
   STATIONS,
@@ -47,9 +48,11 @@ import {
 } from "@/components/office3d/screens";
 import { projectScene } from "@/components/office3d/projection";
 import { trackRenderer } from "@/components/office3d/renderer-release";
+import { StaticMerge } from "@/components/office3d/static-merge";
 import {
   QUALITY,
   type OfficeController,
+  type OfficeStore,
   type SceneQuality,
 } from "@/components/office3d/controller";
 
@@ -100,14 +103,14 @@ const SCREEN_REFRESH = 2.4;
 
 function StationNode({
   layout,
-  activity,
+  store,
   index,
   reduced,
   present,
   onArrive,
 }: {
   layout: StationLayout;
-  activity: AgentActivity | undefined;
+  store: OfficeStore;
   index: number;
   reduced: boolean;
   /** Whether this desk's person may load yet (they arrive one by one). */
@@ -115,6 +118,11 @@ function StationNode({
   onArrive: (index: number) => void;
 }) {
   const def = getAgentDefinition(layout.id) ?? AGENTS[index];
+  // this desk re-renders only when its own agent's activity changes
+  const activity = useStore(
+    store,
+    (s) => s?.agents.find((a) => a.id === layout.id)?.activity,
+  );
   const mats = useStationMaterials();
   const invalidate = useThree((s) => s.invalidate);
 
@@ -201,6 +209,7 @@ export interface SceneView {
 }
 
 const HOME_POS = new THREE.Vector3(...CAMERA.position);
+const viewProj = new THREE.Matrix4();
 const HOME_TGT = new THREE.Vector3(...CAMERA.target);
 
 function CameraRig({
@@ -293,27 +302,65 @@ function CameraRig({
       r.lastKey = key;
       r.lastW = size.width;
       r.lastH = size.height;
-      ctl.emit(projectScene(camera, size.width, size.height));
+      camera.updateMatrixWorld();
+      viewProj.multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      );
+      ctl.emit(
+        projectScene(
+          {
+            eye: [camera.position.x, camera.position.y, camera.position.z],
+            viewProj: viewProj.elements,
+          },
+          size.width,
+          size.height,
+        ),
+      );
     }
   });
   return null;
 }
 
+/** The two shadow-casting lights and whether the static map needs drawing. */
+interface Shadows {
+  sun: THREE.DirectionalLight | null;
+  people: THREE.DirectionalLight | null;
+  bake: boolean;
+}
+
 /**
- * The only shadow caster is a fixed directional light and the people move
- * slowly, so the 2048² shadow map is refreshed ~8 times a second instead of
- * every frame (by default three redraws every shadow-casting mesh into it
- * before each main pass). Measured: ~15–20% fewer draw calls per frame, no
- * visible difference.
+ * Shadow maps are drawn only when needed (by default three redraws every
+ * caster into every map before each frame):
+ * - the sun's map holds only static geometry: drawn once, and again only
+ *   when the room changes (a model arrived, the merge was rebuilt);
+ * - the people's map is refreshed ~8 times a second while they move, and
+ *   holds only the six people.
  */
 const SHADOW_INTERVAL = 1 / 8;
-function ShadowCadence() {
+function ShadowCadence({
+  state: shadowsRef,
+  live,
+}: {
+  state: React.RefObject<Shadows>;
+  live: boolean;
+}) {
   const last = useRef(-Infinity);
   useFrame((state) => {
+    const shadows = shadowsRef.current;
     const map = state.gl.shadowMap;
     map.autoUpdate = false;
+    if (shadows.bake && shadows.sun) {
+      shadows.bake = false;
+      shadows.sun.shadow.needsUpdate = true;
+      map.needsUpdate = true;
+    }
     const t = state.clock.elapsedTime;
-    if (t - last.current >= SHADOW_INTERVAL || t < last.current) {
+    if (
+      shadows.people &&
+      (t - last.current >= SHADOW_INTERVAL || t < last.current) &&
+      (live || last.current < 0)
+    ) {
       last.current = t;
       map.needsUpdate = true;
     }
@@ -375,10 +422,24 @@ function TextureRedraw() {
   return null;
 }
 
-function Effects() {
+/**
+ * N8AO turns on its transparency mode by itself when the scene has a blended
+ * material: two more scene renders a frame and a walk of the whole tree. The
+ * only blended surfaces are the glazing and the light pools and beams, where
+ * the soft contact shading makes no visible difference.
+ */
+const opaqueOnly = (
+  pass: { configuration: { transparencyAware: boolean } } | null,
+) => {
+  if (pass) pass.configuration.transparencyAware = false;
+};
+
+function Effects({ ao }: { ao: boolean }) {
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
       <N8AO
+        ref={opaqueOnly}
+        enabled={ao}
         aoRadius={0.55}
         intensity={2.2}
         distanceFalloff={0.6}
@@ -387,6 +448,8 @@ function Effects() {
       />
       <Bloom
         mipmapBlur
+        // the glow is soft and wide: a short mip chain is enough
+        levels={5}
         intensity={0.55}
         luminanceThreshold={0.92}
         luminanceSmoothing={0.2}
@@ -417,7 +480,7 @@ function FirstFrame({ onFrame }: { onFrame: () => void }) {
 }
 
 export interface OfficeCanvasProps {
-  snapshot: OfficeSnapshot;
+  store: OfficeStore;
   ctl: OfficeController;
   quality?: SceneQuality;
   reduced?: boolean;
@@ -426,10 +489,12 @@ export interface OfficeCanvasProps {
   onReady?: () => void;
   /** How many people have been drawn so far. */
   onPeople?: (count: number) => void;
+  /** Extra scene children (the lab's frame statistics). */
+  children?: ReactNode;
 }
 
-export default function OfficeCanvas({
-  snapshot,
+const OfficeCanvas = memo(function OfficeCanvas({
+  store,
   ctl,
   quality = QUALITY.high,
   reduced = false,
@@ -437,12 +502,62 @@ export default function OfficeCanvas({
   view,
   onReady,
   onPeople,
+  children,
 }: OfficeCanvasProps) {
-  const [dpr, setDpr] = useState(quality.dpr[1]);
+  // Adapting to the GPU, one step at a time: first the pixel ratio (in
+  // quarter steps down to its floor), then the ambient occlusion, then the
+  // floor's mirror; back up in the reverse order when there is headroom.
+  const [lo, hi] = quality.dpr;
+  const [tune, setTune] = useState({ dpr: hi, level: 0 });
+  const decline = useCallback(
+    () =>
+      setTune((t) =>
+        t.dpr > lo
+          ? { ...t, dpr: Math.max(lo, t.dpr - 0.25) }
+          : t.level < 2
+            ? { ...t, level: t.level + 1 }
+            : t,
+      ),
+    [lo],
+  );
+  const incline = useCallback(
+    () =>
+      setTune((t) =>
+        t.level > 0
+          ? { ...t, level: t.level - 1 }
+          : t.dpr < hi
+            ? { ...t, dpr: Math.min(hi, t.dpr + 0.25) }
+            : t,
+      ),
+    [hi],
+  );
+  const fps = reduced ? 6 : quality.fps;
+  const bounds = useCallback(
+    () => [fps * 0.83, fps * 0.97] as [number, number],
+    [fps],
+  );
   // Each person compiles its skinned shaders on first draw. Mounting all six
   // with the room stalls a weak GPU (or a software renderer) for seconds, so
   // the room comes first and people sit down one after another.
   const [people, setPeople] = useState(0);
+  const shadowState = useRef<Shadows>({ sun: null, people: null, bake: true });
+  const onLights = useCallback(
+    (sun: THREE.DirectionalLight, live: THREE.DirectionalLight | null) => {
+      shadowState.current = { sun, people: live, bake: true };
+    },
+    [],
+  );
+  const rebake = useCallback(() => {
+    shadowState.current.bake = true;
+  }, []);
+  const ready = useRef(onReady);
+  useEffect(() => void (ready.current = onReady));
+  // the room is drawn (not just the empty canvas): the scene can fade in
+  // over the poster, and the people start to sit down
+  const firstFrame = useCallback(() => {
+    setPeople((n) => Math.max(n, 1));
+    requestAnimationFrame(() => ready.current?.());
+  }, []);
   const arrive = useCallback(
     (index: number) => setPeople((n) => Math.max(n, index + 2)),
     [],
@@ -450,15 +565,13 @@ export default function OfficeCanvas({
   useEffect(() => {
     onPeople?.(Math.min(Math.max(people - 1, 0), STATIONS.length));
   }, [people, onPeople]);
-  const activity = useMemo(
-    () => new Map(snapshot.agents.map((a) => [a.id, a.activity])),
-    [snapshot.agents],
-  );
   return (
     <Canvas
-      frameloop="demand"
+      // off screen or in a background tab nothing is drawn at all; the
+      // animations clamp their step, so they pick up where they were
+      frameloop={active ? "demand" : "never"}
       shadows={quality.shadows}
-      dpr={[quality.dpr[0], dpr]}
+      dpr={[lo, tune.dpr]}
       flat={quality.effects}
       gl={{
         antialias: !quality.effects,
@@ -477,50 +590,56 @@ export default function OfficeCanvas({
         trackRenderer(gl);
         camera.layers.enable(NOT_REFLECTED);
         camera.lookAt(...(view?.target ?? CAMERA.target));
-        // two frames so the first lit image is on screen before the poster fades
-        requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()));
       }}
       aria-hidden
     >
       <color attach="background" args={["#0e0d0c"]} />
       {quality.tier !== "low" && (
         <PerformanceMonitor
-          onDecline={() => setDpr((d) => Math.max(quality.dpr[0], d - 0.25))}
-          onIncline={() => setDpr((d) => Math.min(quality.dpr[1], d + 0.25))}
+          bounds={bounds}
+          onDecline={decline}
+          onIncline={incline}
+          // settle instead of see-sawing between two settings
+          flipflops={6}
         />
       )}
-      {quality.fps > 0 && (
-        <Ticker fps={reduced ? 6 : quality.fps} active={active} />
-      )}
+      {quality.fps > 0 && <Ticker fps={fps} active={active} />}
       <TextureRedraw />
       <CameraRig ctl={ctl} reduced={reduced} view={view} />
       <Suspense fallback={null}>
-        <Room
-          reflections={quality.reflections}
-          reduced={reduced}
-          lowDetail={quality.tier === "low"}
-        />
-        <FirstFrame onFrame={() => setPeople((n) => Math.max(n, 1))} />
-        <Lighting shadows={quality.shadows} />
-        {quality.shadows && <ShadowCadence />}
+        <StaticMerge onMerged={rebake}>
+          <Room
+            reflections={quality.reflections && tune.level < 2}
+            reduced={reduced}
+            lowDetail={quality.tier === "low"}
+          />
+          <group position={[7.53, 2.95, -2.6]} rotation={[0, -Math.PI / 2, 0]}>
+            <WallClock />
+          </group>
+          {STATIONS.map((s, i) => (
+            <StationNode
+              key={s.id}
+              layout={s}
+              index={i}
+              store={store}
+              reduced={reduced}
+              present={i < people}
+              onArrive={arrive}
+            />
+          ))}
+        </StaticMerge>
+        <FirstFrame onFrame={firstFrame} />
+        <Lighting shadows={quality.shadows} onLights={onLights} />
+        {quality.shadows && (
+          <ShadowCadence state={shadowState} live={!reduced} />
+        )}
         <HoverLight ctl={ctl} />
         <SunBeam dust={!reduced && quality.tier !== "low"} />
-        <group position={[7.53, 2.95, -2.6]} rotation={[0, -Math.PI / 2, 0]}>
-          <WallClock />
-        </group>
-        {STATIONS.map((s, i) => (
-          <StationNode
-            key={s.id}
-            layout={s}
-            index={i}
-            activity={activity.get(s.id)}
-            reduced={reduced}
-            present={i < people}
-            onArrive={arrive}
-          />
-        ))}
-        {quality.effects && <Effects />}
+        {quality.effects && <Effects ao={tune.level < 1} />}
       </Suspense>
+      {children}
     </Canvas>
   );
-}
+});
+
+export default OfficeCanvas;

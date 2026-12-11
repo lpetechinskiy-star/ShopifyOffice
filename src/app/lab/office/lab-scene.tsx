@@ -1,8 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
+import { createStore } from "@/lib/store";
 import { buildDemoSnapshot } from "@/components/office/demo-data";
-import { createController, QUALITY } from "@/components/office3d/controller";
+import {
+  createController,
+  QUALITY,
+  type QualityTier,
+} from "@/components/office3d/controller";
+import {
+  PerfOverlay,
+  PerfProbe,
+  type PerfStats,
+} from "@/app/lab/office/perf-probe";
 
 /** Development harness: renders the bare scene for visual checks and portraits. */
 const OfficeLab = dynamic(
@@ -10,7 +21,9 @@ const OfficeLab = dynamic(
     import("@/components/office3d/scene").then((m) => {
       const Canvas = m.default;
       return function Lab() {
+        const [stats, setStats] = useState<PerfStats | null>(null);
         const q = new URLSearchParams(window.location.search);
+        const tier = (q.get("office") ?? "high") as QualityTier;
         const c = q.get("cam")?.split(",").map(Number);
         const view =
           c && c.length === 7
@@ -33,18 +46,24 @@ const OfficeLab = dynamic(
             activity: "idle",
             activeTask: null,
           }));
+        const [store] = useState(() => createStore(snapshot));
         return (
-          <Canvas
-            snapshot={snapshot}
-            ctl={createController()}
-            view={view}
-            quality={QUALITY.high}
-            reduced={q.has("still")}
-            // capture scripts wait for <html data-people="6">
-            onPeople={(n) =>
-              (document.documentElement.dataset.people = String(n))
-            }
-          />
+          <>
+            <PerfOverlay stats={q.has("noperf") ? null : stats} />
+            <Canvas
+              store={store}
+              ctl={createController()}
+              view={view}
+              quality={QUALITY[tier] ?? QUALITY.high}
+              reduced={q.has("still")}
+              // capture scripts wait for <html data-people="6">
+              onPeople={(n) =>
+                (document.documentElement.dataset.people = String(n))
+              }
+            >
+              <PerfProbe onStats={setStats} />
+            </Canvas>
+          </>
         );
       };
     }),

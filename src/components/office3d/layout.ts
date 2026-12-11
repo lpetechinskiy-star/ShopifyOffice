@@ -12,6 +12,15 @@ export const ROOM = {
   height: 4.2,
 } as const;
 
+/** The Command Board's wall screen (centre, size; z of its face). */
+export const SCREEN = {
+  x: 0,
+  y: 2.6,
+  w: 5.8,
+  h: 2.32,
+  z: ROOM.backZ + 0.09,
+} as const;
+
 export interface StationLayout {
   id: AgentId;
   /** Desk centre on the floor */

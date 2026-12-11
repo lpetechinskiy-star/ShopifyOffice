@@ -29,6 +29,7 @@ import {
 } from "@/components/office3d/furniture";
 import { DeskLamp } from "@/components/office3d/atmosphere";
 import { createScreen, type ScreenCanvas } from "@/components/office3d/screens";
+import { LIVE, RIGID } from "@/components/office3d/static-merge";
 
 /**
  * Personal things on each desk, by role (local desk space, y = desk top,
@@ -119,18 +120,22 @@ export function useStationMaterials(): StationMaterials {
   return useMemo(() => {
     const display = createScreen();
     return {
+      // live: recoloured with the agent's state (see paintScreens)
       screen: new THREE.MeshBasicMaterial({
         color: "#1b2a2a",
         toneMapped: false,
+        userData: LIVE,
       }),
       mark: new THREE.MeshBasicMaterial({
         color: "#3a3d40",
         toneMapped: false,
+        userData: LIVE,
       }),
       monitor: new THREE.MeshBasicMaterial({
         color: "#ffffff",
         map: display?.texture ?? null,
         toneMapped: false,
+        userData: LIVE,
       }),
       display,
     };
@@ -157,7 +162,8 @@ export function Station({
   return (
     <group position={[layout.x, 0, layout.z]} rotation={[0, layout.rotY, 0]}>
       <Desk />
-      <group position={[0, 0, SEAT.z]} ref={seatRef}>
+      {/* the chair swivels with its person: one rigid piece */}
+      <group position={[0, 0, SEAT.z]} ref={seatRef} userData={RIGID}>
         <Chair color={chairColor} />
         {seated}
       </group>

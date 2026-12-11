@@ -35,7 +35,11 @@ export function onTextureLoaded(fn: () => void) {
 
 interface FileEntry {
   base: THREE.Texture;
-  /** Copies with their own repeat; they share the image but upload separately */
+  /**
+   * Copies with their own repeat. They share the image (one download) and,
+   * as their sampler settings match, one GPU texture: three keys uploads by
+   * image and sampler, and the repeat is only a uniform.
+   */
   copies: THREE.Texture[];
 }
 const files = new Map<string, FileEntry>();

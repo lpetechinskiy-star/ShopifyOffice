@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
+import { NOT_REFLECTED } from "@/components/office3d/static-merge";
 import { DESK, ROOM, STATIONS } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { InstancedModel, type Placement } from "@/components/office3d/models";
@@ -17,11 +18,10 @@ const H = ROOM.height;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
- * Layer for things the floor should not mirror. The floor reflection renders
- * with its own camera on layer 0 only; the room camera also sees this one.
- * The bright globes otherwise show up as blurred blobs near the camera.
+ * The bright globes would show up in the floor as blurred blobs near the
+ * camera: they are kept out of its reflection.
  */
-export const NOT_REFLECTED = 1;
+export { NOT_REFLECTED };
 
 /* ------------------------------------------------------------------ */
 /* Shared decal textures and materials                                 */

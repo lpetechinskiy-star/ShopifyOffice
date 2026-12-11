@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
@@ -116,16 +116,26 @@ function Metric({
   );
 }
 
-/** Wall-clock time, ticking every second on the client. */
+const timeOf = (d: Date) => d.toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/**
+ * Wall-clock time, ticking every second on the client. The text node is
+ * written directly: a second hand is no reason to re-render React.
+ */
 function Clock({ initial }: { initial: string }) {
-  const [now, setNow] = useState(() => new Date(initial));
+  const ref = useRef<HTMLSpanElement>(null);
+  const [first] = useState(() => timeOf(new Date(initial)));
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const tick = () => {
+      if (ref.current) ref.current.textContent = timeOf(new Date());
+    };
+    tick();
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, []);
   return (
-    <span className="font-mono text-[9px] text-[#e9e4dc]/50 tabular-nums" suppressHydrationWarning>
-      {now.toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+    <span ref={ref} className="font-mono text-[9px] text-[#e9e4dc]/50 tabular-nums" suppressHydrationWarning>
+      {first}
     </span>
   );
 }
@@ -134,7 +144,7 @@ function Clock({ initial }: { initial: string }) {
  * The team board on the office TV. Every value comes from the live
  * snapshot (SQLite); empty states say so plainly instead of inventing work.
  */
-export function CommandBoard({
+export const CommandBoard = memo(function CommandBoard({
   data,
   generatedAt,
   demo,
@@ -223,9 +233,9 @@ export function CommandBoard({
                     <span className="min-w-0 truncate text-[9.5px] text-[#e9e4dc]/80">{t.title}</span>
                     <span className="h-[2px] w-[52px] shrink-0 overflow-hidden rounded-full bg-white/[0.08]">
                       <motion.span
-                        className="block h-full rounded-full bg-status-working"
+                        className="block h-full origin-left rounded-full bg-status-working"
                         initial={false}
-                        animate={{ width: `${t.progress}%` }}
+                        animate={{ scaleX: t.progress / 100 }}
                         transition={{ duration: 0.8, ease: ease.out }}
                       />
                     </span>
@@ -280,4 +290,4 @@ export function CommandBoard({
       )}
     </div>
   );
-}
+});

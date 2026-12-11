@@ -4,10 +4,11 @@ import { Suspense, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshReflectorMaterial, RoundedBox } from "@react-three/drei";
-import { ROOM } from "@/components/office3d/layout";
+import { ROOM, SCREEN } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { pbr } from "@/components/office3d/pbr";
 import { CityView } from "@/components/office3d/window-view";
+import { NO_MERGE } from "@/components/office3d/static-merge";
 import { FloorLamp, Fixtures } from "@/components/office3d/fixtures";
 import { BRAND, CeilingCove, NeonSign, neon } from "@/components/office3d/neon";
 import { Books } from "@/components/office3d/furniture";
@@ -20,13 +21,7 @@ import {
 
 const W = ROOM.maxX - ROOM.minX;
 const H = ROOM.height;
-export const SCREEN = {
-  x: 0,
-  y: 2.6,
-  w: 5.8,
-  h: 2.32,
-  z: ROOM.backZ + 0.09,
-} as const;
+export { SCREEN };
 
 let screenGlowMaterial: THREE.MeshBasicMaterial | null = null;
 /**
@@ -143,10 +138,13 @@ export function Floor({ reflections }: { reflections: boolean }) {
   const normalScale = useMemo(() => new THREE.Vector2(0.6, 0.6), []);
   return (
     <>
+      {/* the reflector hides and shows its own mesh around the mirror pass:
+          it stays a mesh of its own */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, (ROOM.frontZ + ROOM.backZ) / 2]}
         receiveShadow
+        userData={NO_MERGE}
       >
         <planeGeometry args={[W, ROOM.frontZ - ROOM.backZ]} />
         {reflections ? (
@@ -159,8 +157,10 @@ export function Floor({ reflections }: { reflections: boolean }) {
             aoMapIntensity={0.5}
             envMapIntensity={0.5}
             normalScale={normalScale}
-            blur={[520, 160]}
-            resolution={768}
+            // a soft, blurred sheen: 512² is plenty (the mirror pass is the
+            // costliest part of the floor)
+            blur={[360, 110]}
+            resolution={512}
             mixBlur={1}
             mixStrength={0.6}
             mixContrast={1.05}

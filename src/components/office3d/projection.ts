@@ -1,17 +1,19 @@
-import * as THREE from "three";
 import type { AgentId } from "@/lib/agents/registry";
 import {
   DESK,
+  SCREEN,
   SEAT,
   STATIONS,
   type StationLayout,
 } from "@/components/office3d/layout";
-import { SCREEN } from "@/components/office3d/environment";
 
 /**
  * Maps points of the 3D office onto the DOM overlay: name plates, hover
  * cards, click targets and the Command Board all follow the real camera,
  * so the interface stays glued to the scene while the camera moves.
+ *
+ * Plain arithmetic on purpose: the overlay is drawn (from the home view)
+ * before three.js has loaded, so this module must not import it.
  */
 
 export interface Point2 {
@@ -36,33 +38,81 @@ export interface SceneProjection {
   board: [Point2, Point2, Point2, Point2];
 }
 
-const local = new THREE.Vector3();
-const world = new THREE.Vector3();
-const euler = new THREE.Euler();
-const quat = new THREE.Quaternion();
+type Vec3 = readonly [number, number, number];
 
-function toWorld(
-  s: StationLayout,
-  x: number,
-  y: number,
-  z: number,
-  out = world,
-) {
-  quat.setFromEuler(euler.set(0, s.rotY, 0));
-  return out
-    .set(x, y, z)
-    .applyQuaternion(quat)
-    .add(local.set(s.x, 0, s.z));
+/** A camera as the overlay needs it: where it is and its view-projection. */
+export interface ProjectionCamera {
+  eye: Vec3;
+  /** projection × view, column-major (three's Matrix4.elements order) */
+  viewProj: ArrayLike<number>;
 }
 
-function project(
-  camera: THREE.Camera,
-  v: THREE.Vector3,
-  w: number,
-  h: number,
-): Point2 {
-  const p = v.clone().project(camera);
-  return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h };
+function sub(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function cross(a: Vec3, b: Vec3): Vec3 {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+function dot(a: Vec3, b: Vec3) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+function norm(a: Vec3): Vec3 {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+/** The camera a perspective lookAt produces (as three's PerspectiveCamera). */
+export function lookAtCamera(
+  eye: Vec3,
+  target: Vec3,
+  fovDeg: number,
+  aspect: number,
+  near = 0.05,
+  far = 80,
+): ProjectionCamera {
+  const z = norm(sub(eye, target));
+  const x = norm(cross([0, 1, 0], z));
+  const y = cross(z, x);
+  // view matrix (inverse of the camera's world matrix), column-major
+  const v = [
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -dot(x, eye), -dot(y, eye), -dot(z, eye), 1,
+  ]; // prettier-ignore
+  const f = 1 / Math.tan((fovDeg * Math.PI) / 360);
+  const p = [
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, -(far + near) / (far - near), -1,
+    0, 0, (-2 * far * near) / (far - near), 0,
+  ]; // prettier-ignore
+  const m: number[] = [];
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += p[k * 4 + r] * v[c * 4 + k];
+      m[c * 4 + r] = s;
+    }
+  return { eye, viewProj: m };
+}
+
+function toWorld(s: StationLayout, x: number, y: number, z: number): Vec3 {
+  const c = Math.cos(s.rotY);
+  const n = Math.sin(s.rotY);
+  return [s.x + x * c + z * n, y, s.z - x * n + z * c];
+}
+
+function project(cam: ProjectionCamera, v: Vec3, w: number, h: number): Point2 {
+  const m = cam.viewProj;
+  const cx = m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12];
+  const cy = m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13];
+  const cw = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15];
+  return { x: ((cx / cw) * 0.5 + 0.5) * w, y: ((-cy / cw) * 0.5 + 0.5) * h };
 }
 
 const BOX_X = [-DESK.width / 2 - 0.05, DESK.width / 2 + 0.05];
@@ -70,11 +120,10 @@ const BOX_Y = [0.3, 1.46];
 const BOX_Z = [SEAT.z - 0.12, DESK.depth / 2 + 0.02];
 
 export function projectScene(
-  camera: THREE.Camera,
+  camera: ProjectionCamera,
   width: number,
   height: number,
 ): SceneProjection {
-  camera.updateMatrixWorld();
   const stations = STATIONS.map((s) => {
     let minX = Infinity;
     let minY = Infinity;
@@ -101,43 +150,25 @@ export function projectScene(
       width,
       height,
     );
-    const depth = toWorld(s, 0, 0.8, 0).distanceTo(camera.position);
+    const d = sub(toWorld(s, 0, 0.8, 0), camera.eye);
     return {
       id: s.id,
       plate,
       head,
       box: { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
-      depth,
+      depth: Math.hypot(d[0], d[1], d[2]),
     };
   });
   const z = SCREEN.z + 0.012;
   const hw = SCREEN.w / 2;
   const hh = SCREEN.h / 2;
+  const corner = (x: number, y: number) =>
+    project(camera, [SCREEN.x + x, SCREEN.y + y, z], width, height);
   const board = [
-    project(
-      camera,
-      new THREE.Vector3(SCREEN.x - hw, SCREEN.y + hh, z),
-      width,
-      height,
-    ),
-    project(
-      camera,
-      new THREE.Vector3(SCREEN.x + hw, SCREEN.y + hh, z),
-      width,
-      height,
-    ),
-    project(
-      camera,
-      new THREE.Vector3(SCREEN.x + hw, SCREEN.y - hh, z),
-      width,
-      height,
-    ),
-    project(
-      camera,
-      new THREE.Vector3(SCREEN.x - hw, SCREEN.y - hh, z),
-      width,
-      height,
-    ),
+    corner(-hw, hh),
+    corner(hw, hh),
+    corner(hw, -hh),
+    corner(-hw, -hh),
   ] as SceneProjection["board"];
   return { width, height, stations, board };
 }

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { RIGID } from "@/components/office3d/static-merge";
 import type { AgentId } from "@/lib/agents/registry";
 import type { AgentActivity } from "@/lib/domain/agent-status";
 import { DESK, LAPTOP_Z, SEAT } from "@/components/office3d/layout";
@@ -182,6 +183,15 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
+const right = new THREE.Vector3();
+const yawQ = new THREE.Quaternion();
+const pitchQ = new THREE.Quaternion();
+const headQ = new THREE.Quaternion();
+const eyePitchQ = new THREE.Quaternion();
+/** Where the camera looks: people outside it skip their animation. */
+const view = new THREE.Frustum();
+const viewMatrix = new THREE.Matrix4();
+const body = new THREE.Sphere(new THREE.Vector3(), 1.1);
 
 /** Rotate a bone by a rotation given in world space. */
 const rwParent = new THREE.Quaternion();
@@ -434,12 +444,22 @@ function Avatar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pose, anim, reducedMotion, invalidate]);
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame(({ clock, camera }, rawDt) => {
     const dt = reducedMotion ? 0 : Math.min(rawDt, 0.1);
     const s = state.current;
     const t = clock.elapsedTime + seed * 3.1;
     const r = rootRef.current;
     if (!r) return;
+    // nobody sees the bones of a person out of the frame: skip the mixer,
+    // the IK and the procedural bends until they are back in view
+    viewMatrix.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    view.setFromProjectionMatrix(viewMatrix);
+    r.getWorldPosition(body.center);
+    body.center.y += 0.8;
+    if (!view.intersectsSphere(body)) return;
 
     // idle moments, only while the agent really has nothing to do
     let swivelGoal = 0;
@@ -505,26 +525,22 @@ function Avatar({
     // breathing: a slow rise of the chest, never in step with the others
     if (!reducedMotion) {
       const breath = Math.sin(t * (1.6 + s.tempo * 0.4)) * 0.012;
-      rotateWorld(bones.spine, tmpQ.setFromAxisAngle(rightAxis(r), -breath));
+      rotateWorld(
+        bones.spine,
+        tmpQ.setFromAxisAngle(rightAxis(r, right), -breath),
+      );
     }
 
     // gaze: neck and head share the turn, the eyes lead a little
-    const right = rightAxis(r);
-    const yawQ = new THREE.Quaternion().setFromAxisAngle(
-      WORLD_UP,
-      s.gazeYaw * 0.35,
-    );
-    const pitchQ = new THREE.Quaternion().setFromAxisAngle(
-      right,
-      s.gazePitch * 0.4,
-    );
-    rotateWorld(bones.neck, yawQ.clone().multiply(pitchQ));
-    rotateWorld(bones.head, yawQ.multiply(pitchQ));
+    rightAxis(r, right);
+    yawQ.setFromAxisAngle(WORLD_UP, s.gazeYaw * 0.35);
+    pitchQ.setFromAxisAngle(right, s.gazePitch * 0.4);
+    headQ.copy(yawQ).multiply(pitchQ);
+    rotateWorld(bones.neck, headQ);
+    rotateWorld(bones.head, headQ);
     const eyeQ = tmpQ
       .setFromAxisAngle(WORLD_UP, s.gazeYaw * 0.3)
-      .multiply(
-        new THREE.Quaternion().setFromAxisAngle(right, s.gazePitch * 0.25),
-      );
+      .multiply(eyePitchQ.setFromAxisAngle(right, s.gazePitch * 0.25));
     for (const e of bones.eyes) rotateWorld(e, eyeQ);
 
     // hands on the keyboard while working: reach for the laptop's keys
@@ -578,7 +594,7 @@ function Avatar({
     <group ref={rootRef}>
       <primitive object={model} position={AVATAR_OFFSET} />
       {mug && (
-        <group ref={mugRef} position={MUG_REST}>
+        <group ref={mugRef} position={MUG_REST} userData={RIGID}>
           <Mug />
         </group>
       )}
@@ -587,18 +603,19 @@ function Avatar({
 }
 
 /** The axis pointing to the agent's right, in world space. */
-function rightAxis(root: THREE.Object3D) {
-  return tmpV2
-    .set(1, 0, 0)
-    .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()))
-    .clone();
+const rightQ = new THREE.Quaternion();
+/** The person's right, in world space (written into `out`). */
+function rightAxis(root: THREE.Object3D, out: THREE.Vector3) {
+  return out.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(rightQ));
 }
 
 function Mug() {
   const m = materials();
   return (
-    <group>
-      <mesh position={[0, 0.045, 0]} material={m.ceramicLight} castShadow>
+    // it travels to the person's hand (its group is rigid); too small for
+    // a shadow worth its own pass
+    <>
+      <mesh position={[0, 0.045, 0]} material={m.ceramicLight}>
         <cylinderGeometry args={[0.038, 0.034, 0.09, 20]} />
       </mesh>
       <mesh
@@ -608,7 +625,7 @@ function Mug() {
       >
         <torusGeometry args={[0.022, 0.006, 8, 16]} />
       </mesh>
-    </group>
+    </>
   );
 }
 

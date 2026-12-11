@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -12,16 +13,17 @@ import {
   useState,
   type MouseEvent,
 } from "react";
-import * as THREE from "three";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { getAgentDefinition, type AgentId } from "@/lib/agents/registry";
 import { AGENT_ACTIVITY_LABEL } from "@/lib/domain/agent-status";
-import type { AgentOverview, OfficeSnapshot } from "@/lib/data/types";
+import type { AgentOverview } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
+import { useStore } from "@/lib/store";
 import { duration, ease, pop } from "@/lib/motion";
 import { CAMERA } from "@/components/office3d/layout";
 import {
+  lookAtCamera,
   projectScene,
   quadTransform,
   type SceneProjection,
@@ -30,6 +32,7 @@ import {
   createController,
   QUALITY,
   RETURN_KEY,
+  type OfficeStore,
   type QualityTier,
   type SceneQuality,
 } from "@/components/office3d/controller";
@@ -40,6 +43,7 @@ import {
 } from "@/components/office3d/command-board";
 import { AgentPortrait } from "@/components/office3d/agent-portrait";
 import { AgentSheet } from "@/components/office3d/agent-sheet";
+import { OFFICE_POSTER } from "@/components/office/poster";
 import { StatusDot, activityTone } from "@/components/common/status-dot";
 import { ActivityBadge } from "@/components/common/status-badge";
 
@@ -49,6 +53,8 @@ const OfficeCanvas = dynamic(() => import("@/components/office3d/scene"), {
 
 /** Below this container width the office collapses to the board and a roster. */
 const WIDE_MIN = 672;
+/** Seconds the scene takes to appear over the poster. */
+const FADE_IN = 0.4;
 const ASPECT = 2;
 
 export function statusLine(agent: AgentOverview, fallback: string): string {
@@ -147,9 +153,9 @@ function HoverCard({ agent }: { agent: AgentOverview }) {
           <div className="mt-2 flex items-center gap-2">
             <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/[0.06]">
               <motion.div
-                className="h-full rounded-full bg-status-working"
-                initial={{ width: 0 }}
-                animate={{ width: `${t.progress}%` }}
+                className="h-full origin-left rounded-full bg-status-working"
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: t.progress / 100 }}
                 transition={{ duration: duration.slow, ease: ease.out }}
               />
             </div>
@@ -189,7 +195,7 @@ function HoverCard({ agent }: { agent: AgentOverview }) {
 }
 
 /** Compact name tag over a desk: a status dot and the name, nothing more. */
-function Plate({
+const Plate = memo(function Plate({
   agent,
   hovered,
   completed,
@@ -205,33 +211,141 @@ function Plate({
       title={
         completed ? "Задача завершена" : AGENT_ACTIVITY_LABEL[agent.activity]
       }
-      className={cn(
-        "flex items-center gap-1.5 rounded-full border py-[3px] pr-2.5 pl-2 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.9)] backdrop-blur-md transition-[border-color,background-color] duration-200",
-        hovered
-          ? "border-[#95bf47]/40 bg-[#1a1916]/90"
-          : "border-white/[0.07] bg-[#141311]/70",
-      )}
+      // no backdrop blur: over a canvas that redraws every frame it would be
+      // re-blurred every frame; the hover state fades in by opacity only
+      className="relative flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-[#141311]/85 py-[3px] pr-2.5 pl-2 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.9)]"
     >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute -inset-px rounded-full border border-[#95bf47]/40 bg-[#1a1916] transition-opacity duration-200",
+          hovered ? "opacity-100" : "opacity-0",
+        )}
+      />
       <StatusDot
+        className="relative"
         tone={completed ? "ok" : activityTone(agent.activity)}
         pulse={agent.activity === "working"}
       />
-      <span className="font-display text-[11.5px] font-semibold tracking-[-0.005em] whitespace-nowrap">
+      <span className="relative font-display text-[11.5px] font-semibold tracking-[-0.005em] whitespace-nowrap">
         {def.name}
       </span>
     </div>
   );
+});
+
+/** Click target over a desk (its projected bounds), the agent's link. */
+const AgentHit = memo(function AgentHit({
+  agent,
+  hovered,
+  refs,
+  onHover,
+  onSelect,
+}: {
+  agent: AgentOverview;
+  hovered: boolean;
+  refs: Map<AgentId, HTMLAnchorElement>;
+  onHover: (id: AgentId | null) => void;
+  onSelect: (e: MouseEvent<HTMLElement>, id: AgentId) => void;
+}) {
+  const def = getAgentDefinition(agent.id);
+  if (!def) return null;
+  return (
+    <Link
+      ref={(el) => {
+        if (el) refs.set(agent.id, el);
+        else refs.delete(agent.id);
+      }}
+      href={`/agents/${agent.id}`}
+      data-testid={`workstation-${agent.id}`}
+      data-activity={agent.activity}
+      aria-label={`${def.name}, ${def.role} — ${AGENT_ACTIVITY_LABEL[agent.activity]}. Показать подробности`}
+      aria-haspopup="dialog"
+      onMouseEnter={() => onHover(agent.id)}
+      onMouseLeave={() => hovered && onHover(null)}
+      onFocus={() => onHover(agent.id)}
+      onBlur={() => onHover(null)}
+      onClick={(e) => onSelect(e, agent.id)}
+      className="absolute top-0 left-0 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-[#95bf47]/60"
+    />
+  );
+});
+
+/**
+ * The agent's name over the desk. A nearer desk's hit area can overlap a
+ * farther agent's name: the name sits above every hit area, so clicking it
+ * opens that agent.
+ */
+const AgentPlate = memo(function AgentPlate({
+  agent,
+  hovered,
+  completed,
+  refs,
+  onHover,
+  onSelect,
+}: {
+  agent: AgentOverview;
+  hovered: boolean;
+  completed: boolean;
+  refs: Map<AgentId, HTMLDivElement>;
+  onHover: (id: AgentId | null) => void;
+  onSelect: (e: MouseEvent<HTMLElement>, id: AgentId) => void;
+}) {
+  return (
+    <div
+      ref={(el) => {
+        if (el) refs.set(agent.id, el);
+        else refs.delete(agent.id);
+      }}
+      onClick={(e) => onSelect(e, agent.id)}
+      onMouseEnter={() => onHover(agent.id)}
+      onMouseLeave={() => hovered && onHover(null)}
+      className="absolute top-0 left-0 z-30 cursor-pointer"
+    >
+      <Plate agent={agent} hovered={hovered} completed={completed} />
+    </div>
+  );
+});
+
+/** The Command Board, subscribed to the board's part of the snapshot only. */
+function LiveBoard({
+  store,
+  compact = false,
+}: {
+  store: OfficeStore;
+  compact?: boolean;
+}) {
+  const screen = useStore(store, (s) => s?.screen);
+  const demo = useStore(store, (s) => s?.demo ?? false);
+  // the board's clock ticks on its own; it only needs a start time
+  const [at] = useState(() => store.get()?.generatedAt ?? "");
+  if (!screen) return null;
+  return (
+    <CommandBoard
+      data={screen}
+      generatedAt={at}
+      demo={demo}
+      compact={compact}
+    />
+  );
 }
+
+const NO_AGENTS: AgentOverview[] = [];
 
 /* ------------------------------------------------------------------ */
 /* Stage                                                               */
 /* ------------------------------------------------------------------ */
 
-export function OfficeStage({
-  snapshot,
+/**
+ * The office: the 3D scene (or its poster) with the live DOM overlay. It
+ * reads the snapshot from a store: a poll that changes nothing re-renders
+ * nothing here, and a change re-renders only the parts that show it.
+ */
+export const OfficeStage = memo(function OfficeStage({
+  store,
   roster = true,
 }: {
-  snapshot: OfficeSnapshot;
+  store: OfficeStore;
   roster?: boolean;
 }) {
   const router = useRouter();
@@ -240,8 +354,9 @@ export function OfficeStage({
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
-  const hits = useRef(new Map<AgentId, HTMLAnchorElement>());
-  const plates = useRef(new Map<AgentId, HTMLDivElement>());
+  // element registries (stable Maps the memoised overlay parts write into)
+  const [hits] = useState(() => new Map<AgentId, HTMLAnchorElement>());
+  const [plates] = useState(() => new Map<AgentId, HTMLDivElement>());
   const cards = useRef(new Map<AgentId, HTMLDivElement>());
 
   const [render, setRender] = useState<Render>({ mode: "pending" });
@@ -249,14 +364,19 @@ export function OfficeStage({
   const still =
     reduced || (render.mode === "webgl" && render.quality.fps === 0);
   const [wide, setWide] = useState(true);
-  const [visible, setVisible] = useState(true);
+  // drawn only while on screen and in the foreground tab
+  const [onScreen, setOnScreen] = useState(true);
+  const [pageVisible, setPageVisible] = useState(true);
+  const visible = onScreen && pageVisible;
   const [ready, setReady] = useState(false);
   // how many people have sat down in the 3D scene (they arrive one by one)
   const [seated, setSeated] = useState(0);
   const [hovered, setHovered] = useState<AgentId | null>(null);
   const [focusing, setFocusing] = useState<AgentId | null>(null);
   const [selected, setSelected] = useState<AgentId | null>(null);
-  const agents = snapshot.agents.slice(0, 6);
+  const allAgents = useStore(store, (s) => s?.agents ?? NO_AGENTS);
+  const demo = useStore(store, (s) => s?.demo ?? false);
+  const agents = useMemo(() => allAgents.slice(0, 6), [allAgents]);
   const selectedAgent = agents.find((a) => a.id === selected) ?? null;
 
   // tasks that finished while the page was open (working → idle)
@@ -264,7 +384,7 @@ export function OfficeStage({
   const [completed, setCompleted] = useState<Set<AgentId>>(new Set());
   useEffect(() => {
     const done: AgentId[] = [];
-    for (const a of snapshot.agents) {
+    for (const a of agents) {
       if (prev.current.get(a.id) === "working" && a.activity === "idle")
         done.push(a.id);
       prev.current.set(a.id, a.activity);
@@ -283,29 +403,36 @@ export function OfficeStage({
       clearTimeout(show);
       clearTimeout(hide);
     };
-  }, [snapshot.agents]);
+  }, [agents]);
 
   /** Write projected positions straight to the DOM — no React render per frame. */
-  const apply = useCallback((p: SceneProjection) => {
-    const order = [...p.stations].sort((a, b) => b.depth - a.depth);
-    order.forEach((s, i) => {
-      const hit = hits.current.get(s.id);
-      if (hit) {
-        hit.style.transform = `translate3d(${s.box.x}px, ${s.box.y}px, 0)`;
-        hit.style.width = `${s.box.w}px`;
-        hit.style.height = `${s.box.h}px`;
-        hit.style.zIndex = String(10 + i);
-      }
-      const plate = plates.current.get(s.id);
-      if (plate)
-        plate.style.transform = `translate3d(${s.plate.x}px, ${s.plate.y}px, 0) translate(-50%, 0)`;
-      const card = cards.current.get(s.id);
-      if (card)
-        card.style.transform = `translate3d(${s.head.x}px, ${s.head.y}px, 0) translate(-50%, -100%)`;
-    });
-    if (board.current)
-      board.current.style.transform = quadTransform(BOARD_W, BOARD_H, p.board);
-  }, []);
+  const apply = useCallback(
+    (p: SceneProjection) => {
+      const order = [...p.stations].sort((a, b) => b.depth - a.depth);
+      order.forEach((s, i) => {
+        const hit = hits.get(s.id);
+        if (hit) {
+          hit.style.transform = `translate3d(${s.box.x}px, ${s.box.y}px, 0)`;
+          hit.style.width = `${s.box.w}px`;
+          hit.style.height = `${s.box.h}px`;
+          hit.style.zIndex = String(10 + i);
+        }
+        const plate = plates.get(s.id);
+        if (plate)
+          plate.style.transform = `translate3d(${s.plate.x}px, ${s.plate.y}px, 0) translate(-50%, 0)`;
+        const card = cards.current.get(s.id);
+        if (card)
+          card.style.transform = `translate3d(${s.head.x}px, ${s.head.y}px, 0) translate(-50%, -100%)`;
+      });
+      if (board.current)
+        board.current.style.transform = quadTransform(
+          BOARD_W,
+          BOARD_H,
+          p.board,
+        );
+    },
+    [hits, plates],
+  );
 
   // static projection (before WebGL is up, for the poster, and on resize)
   const staticProject = useCallback(() => {
@@ -314,11 +441,13 @@ export function OfficeStage({
     const w = el.clientWidth;
     const h = el.clientHeight;
     if (!w || !h) return;
-    const cam = new THREE.PerspectiveCamera(CAMERA.fov, w / h, 0.05, 80);
-    cam.position.set(...CAMERA.position);
-    cam.lookAt(...CAMERA.target);
-    cam.updateProjectionMatrix();
-    apply(projectScene(cam, w, h));
+    apply(
+      projectScene(
+        lookAtCamera(CAMERA.position, CAMERA.target, CAMERA.fov, w / h),
+        w,
+        h,
+      ),
+    );
   }, [apply]);
 
   useLayoutEffect(() => {
@@ -350,11 +479,12 @@ export function OfficeStage({
       staticProject();
     });
     ro.observe(el);
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), {
-      threshold: 0.02,
-    });
+    const io = new IntersectionObserver(
+      ([e]) => setOnScreen(e.isIntersecting),
+      { threshold: 0.02 },
+    );
     io.observe(el);
-    const onVis = () => setVisible(document.visibilityState === "visible");
+    const onVis = () => setPageVisible(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVis);
     return () => {
       ro.disconnect();
@@ -363,22 +493,29 @@ export function OfficeStage({
     };
   }, [staticProject]);
 
-  const setHover = (id: AgentId | null) => {
-    ctl.hover(id);
-    setHovered(id);
-    if (id) router.prefetch(`/agents/${id}`);
-  };
+  const setHover = useCallback(
+    (id: AgentId | null) => {
+      ctl.hover(id);
+      setHovered(id);
+      if (id) router.prefetch(`/agents/${id}`);
+    },
+    [ctl, router],
+  );
 
   /** A click on an agent opens the side panel; modified clicks keep the link. */
-  const select = (e: MouseEvent<HTMLElement>, id: AgentId) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-    e.preventDefault();
-    setHovered(null);
-    // the camera leans towards the chosen desk while its panel is open
-    ctl.hover(id);
-    setSelected(id);
-    router.prefetch(`/agents/${id}`);
-  };
+  const select = useCallback(
+    (e: MouseEvent<HTMLElement>, id: AgentId) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      setHovered(null);
+      // the camera leans towards the chosen desk while its panel is open
+      ctl.hover(id);
+      setSelected(id);
+      router.prefetch(`/agents/${id}`);
+    },
+    [ctl, router],
+  );
+  const onReady = useCallback(() => setReady(true), []);
 
   const closePanel = () => {
     setSelected(null);
@@ -421,27 +558,36 @@ export function OfficeStage({
         className={cn("relative w-full", !wide && "hidden")}
         style={{ aspectRatio: `${ASPECT} / 1` }}
       >
-        {/* rendered still: loading state and the no-WebGL fallback */}
-        <motion.div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url(/office/poster.webp)" }}
-          initial={false}
-          animate={{ opacity: showCanvas && ready ? 0 : 1 }}
-          transition={{ duration: duration.slow, ease: ease.out }}
+        {/* rendered still: shown at once, the loading state and the no-WebGL
+            fallback. The scene fades in over it once its room is drawn, so
+            there is never an empty (black) canvas on screen. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- a plain,
+            high-priority image is the page's LCP; next/image adds nothing */}
+        <img
+          src={OFFICE_POSTER}
+          alt=""
           aria-hidden
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
         />
         {showCanvas && (
-          <div className="absolute inset-0">
+          <motion.div
+            className="absolute inset-0"
+            initial={false}
+            animate={{ opacity: ready ? 1 : 0 }}
+            transition={{ duration: FADE_IN, ease: ease.out }}
+          >
             <OfficeCanvas
-              snapshot={snapshot}
+              store={store}
               ctl={ctl}
               quality={render.quality}
               reduced={still}
               active={visible}
-              onReady={() => setReady(true)}
+              onReady={onReady}
               onPeople={setSeated}
             />
-          </div>
+          </motion.div>
         )}
 
         {/* Command Board mapped onto the wall screen */}
@@ -450,11 +596,7 @@ export function OfficeStage({
           className="absolute top-0 left-0 origin-top-left"
           style={{ width: BOARD_W, height: BOARD_H }}
         >
-          <CommandBoard
-            data={snapshot.screen}
-            generatedAt={snapshot.generatedAt}
-            demo={snapshot.demo}
-          />
+          <LiveBoard store={store} />
         </div>
 
         {/* interactive layer */}
@@ -463,50 +605,26 @@ export function OfficeStage({
           animate={{ opacity: focusing ? 0 : 1 }}
           transition={{ duration: duration.fast, ease: ease.exit }}
         >
-          {agents.map((agent) => {
-            const def = getAgentDefinition(agent.id);
-            if (!def) return null;
-            return (
-              <Link
-                key={agent.id}
-                ref={(el) => {
-                  if (el) hits.current.set(agent.id, el);
-                  else hits.current.delete(agent.id);
-                }}
-                href={`/agents/${agent.id}`}
-                data-testid={`workstation-${agent.id}`}
-                data-activity={agent.activity}
-                aria-label={`${def.name}, ${def.role} — ${AGENT_ACTIVITY_LABEL[agent.activity]}. Показать подробности`}
-                aria-haspopup="dialog"
-                onMouseEnter={() => setHover(agent.id)}
-                onMouseLeave={() => hovered === agent.id && setHover(null)}
-                onFocus={() => setHover(agent.id)}
-                onBlur={() => setHover(null)}
-                onClick={(e) => select(e, agent.id)}
-                className="absolute top-0 left-0 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-[#95bf47]/60"
-              />
-            );
-          })}
           {agents.map((agent) => (
-            <div
+            <AgentHit
+              key={agent.id}
+              agent={agent}
+              hovered={hovered === agent.id}
+              refs={hits}
+              onHover={setHover}
+              onSelect={select}
+            />
+          ))}
+          {agents.map((agent) => (
+            <AgentPlate
               key={`p-${agent.id}`}
-              ref={(el) => {
-                if (el) plates.current.set(agent.id, el);
-                else plates.current.delete(agent.id);
-              }}
-              // a nearer desk's hit area can overlap a farther agent's name: the
-              // name sits above every hit area, so clicking it opens that agent
-              onClick={(e) => select(e, agent.id)}
-              onMouseEnter={() => setHover(agent.id)}
-              onMouseLeave={() => hovered === agent.id && setHover(null)}
-              className="absolute top-0 left-0 z-30 cursor-pointer"
-            >
-              <Plate
-                agent={agent}
-                hovered={hovered === agent.id}
-                completed={completed.has(agent.id)}
-              />
-            </div>
+              agent={agent}
+              hovered={hovered === agent.id}
+              completed={completed.has(agent.id)}
+              refs={plates}
+              onHover={setHover}
+              onSelect={select}
+            />
           ))}
           {agents.map((agent) => (
             <div
@@ -539,12 +657,7 @@ export function OfficeStage({
       {!wide && (
         <div className="space-y-3 p-3">
           <div className="overflow-hidden rounded-[12px]">
-            <CommandBoard
-              data={snapshot.screen}
-              generatedAt={snapshot.generatedAt}
-              demo={snapshot.demo}
-              compact
-            />
+            <LiveBoard store={store} compact />
           </div>
           {roster && (
             <ul className="grid gap-1.5 sm:grid-cols-2">
@@ -579,7 +692,7 @@ export function OfficeStage({
 
       <AgentSheet
         agent={selectedAgent}
-        demo={snapshot.demo}
+        demo={demo}
         statusText={(a) =>
           a.activity === "idle"
             ? `Свободен. ${getAgentDefinition(a.id)?.tagline ?? ""}.`
@@ -590,4 +703,4 @@ export function OfficeStage({
       />
     </section>
   );
-}
+});

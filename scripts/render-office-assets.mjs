@@ -36,7 +36,7 @@ async function shot(url, w, h, wait) {
 await mkdir("public/office", { recursive: true });
 await mkdir("public/portraits", { recursive: true });
 
-const poster = await shot(`${base}/lab/office?idle=1&still=1`, 2000, 1000, 8_000);
+const poster = await shot(`${base}/lab/office?idle=1&still=1&noperf`, 2000, 1000, 8_000);
 await sharp(poster).webp({ quality: 82 }).toFile("public/office/poster.webp");
 console.log("poster ✓");
 
@@ -45,7 +45,7 @@ for (const [id, x, z, r] of stations) {
   const [hx, hz] = rot(0, SEAT_Z);
   const [cx, cz] = rot(0.12, SEAT_Z + 1.55);
   const cam = [cx, 1.34, cz, hx, 1.2, hz, 22].map((v) => v.toFixed(3)).join(",");
-  const img = await shot(`${base}/lab/office?idle=1&still=1&cam=${cam}`, 640, 640, 6_000);
+  const img = await shot(`${base}/lab/office?idle=1&still=1&noperf&cam=${cam}`, 640, 640, 6_000);
   await sharp(img).extract({ left: 50, top: 20, width: 540, height: 540 }).resize(256, 256).webp({ quality: 86 }).toFile(`public/portraits/${id}.webp`);
   console.log(`portrait ${id} ✓`);
 }

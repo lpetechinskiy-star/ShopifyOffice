@@ -6,6 +6,7 @@ import { RoundedBox } from "@react-three/drei";
 import { DESK } from "@/components/office3d/layout";
 import { materials } from "@/components/office3d/materials";
 import { BOOK_COLORS, rng } from "@/components/office3d/textures";
+import { LIVE, NO_MERGE } from "@/components/office3d/static-merge";
 
 /**
  * Workstation furniture. The desk faces the camera: its front panel carries
@@ -60,15 +61,27 @@ export function Desk() {
   );
 }
 
+const leathers = new Map<string, THREE.Material>();
+/** One leather material per colour, shared by every chair of that colour. */
+function leatherOf(color: string) {
+  let mat = leathers.get(color);
+  if (!mat) {
+    const l = materials().leather.clone();
+    l.color = new THREE.Color(color);
+    leathers.set(color, (mat = l));
+  }
+  return mat;
+}
+
+/**
+ * Office chair. It turns with its person: the station marks its seat group
+ * rigid, so all six chairs are drawn together (see StaticMerge).
+ */
 export function Chair({ color = "#2a2522" }: { color?: string }) {
   const m = materials();
-  const leather = useMemo(() => {
-    const mat = m.leather.clone();
-    mat.color = new THREE.Color(color);
-    return mat;
-  }, [m.leather, color]);
+  const leather = leatherOf(color);
   return (
-    <group>
+    <>
       <RoundedBox
         args={[0.52, 0.09, 0.5]}
         radius={0.04}
@@ -103,7 +116,7 @@ export function Chair({ color = "#2a2522" }: { color?: string }) {
           <boxGeometry args={[0.34, 0.03, 0.04]} />
         </mesh>
       ))}
-    </group>
+    </>
   );
 }
 
@@ -330,9 +343,11 @@ export function RingLight({ active }: { active: boolean }) {
       <mesh position={[0, 0.2, 0]} material={m.blackMetal}>
         <cylinderGeometry args={[0.006, 0.006, 0.4, 8]} />
       </mesh>
+      {/* the ring swaps its material with the agent's state: never merged */}
       <mesh
         position={[0, 0.44, 0]}
         material={active ? m.coolLight : m.ceramicLight}
+        userData={NO_MERGE}
       >
         <torusGeometry args={[0.085, 0.012, 12, 40]} />
       </mesh>
@@ -473,7 +488,11 @@ export function StickyNotes({ count = 4 }: { count?: number }) {
       {Array.from({ length: count }, (_, i) => (
         <mesh
           key={i}
-          position={[(i % 2) * 0.07 - 0.035, 0.002 + i * 0.0012, Math.floor(i / 2) * 0.07 - 0.035]}
+          position={[
+            (i % 2) * 0.07 - 0.035,
+            0.002 + i * 0.0012,
+            Math.floor(i / 2) * 0.07 - 0.035,
+          ]}
           rotation={[-Math.PI / 2, 0, (i - 1.5) * 0.18]}
           material={mats[i % mats.length]}
         >
@@ -529,7 +548,11 @@ export function Phone({ lit }: { lit: boolean }) {
       />
       <mesh position={[0, 0.0085, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[0.066, 0.138]} />
-        <meshBasicMaterial color={lit ? "#3a5a6e" : "#0d1013"} toneMapped={false} />
+        <meshBasicMaterial
+          color={lit ? "#3a5a6e" : "#0d1013"}
+          toneMapped={false}
+          userData={LIVE}
+        />
       </mesh>
     </group>
   );
@@ -542,7 +565,11 @@ export function ProductPrints() {
   return (
     <group>
       {tints.map((c, i) => (
-        <group key={c} position={[i * 0.03, 0.001 + i * 0.0015, i * 0.012]} rotation={[0, 0.35 - i * 0.3, 0]}>
+        <group
+          key={c}
+          position={[i * 0.03, 0.001 + i * 0.0015, i * 0.012]}
+          rotation={[0, 0.35 - i * 0.3, 0]}
+        >
           <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.paper}>
             <planeGeometry args={[0.1, 0.13]} />
           </mesh>
@@ -561,10 +588,19 @@ export function Receipts() {
   const m = materials();
   return (
     <group>
-      <mesh position={[0, 0.03, 0]} rotation={[0, 0, Math.PI / 2]} material={m.paper} castShadow>
+      <mesh
+        position={[0, 0.03, 0]}
+        rotation={[0, 0, Math.PI / 2]}
+        material={m.paper}
+        castShadow
+      >
         <cylinderGeometry args={[0.03, 0.03, 0.06, 16]} />
       </mesh>
-      <mesh position={[0, 0.001, 0.08]} rotation={[-Math.PI / 2, 0, 0]} material={m.paper}>
+      <mesh
+        position={[0, 0.001, 0.08]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={m.paper}
+      >
         <planeGeometry args={[0.055, 0.14]} />
       </mesh>
     </group>

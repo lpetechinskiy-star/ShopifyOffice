@@ -1,5 +1,10 @@
 import type { AgentId } from "@/lib/agents/registry";
 import type { SceneProjection } from "@/components/office3d/projection";
+import type { OfficeSnapshot } from "@/lib/data/types";
+import type { Store } from "@/lib/store";
+
+/** The live office snapshot, shared by the overlay and the 3D scene. */
+export type OfficeStore = Store<OfficeSnapshot | null>;
 
 /**
  * Mutable bridge between the DOM overlay and the WebGL scene. Hover and

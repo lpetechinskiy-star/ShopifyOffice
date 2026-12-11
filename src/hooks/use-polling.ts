@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { replaceEqualDeep } from "@/lib/store";
 
 interface PollingState<T> {
   data: T | null;
@@ -56,7 +57,14 @@ export function usePolling<T>(url: string | null, intervalMs: number, initial: T
         }));
         return;
       }
-      setState({ data: body as T, error: null, hint: null, loading: false, lastUpdated: Date.now() });
+      // unchanged parts of the answer keep their identity (memoised views skip them)
+      setState((s) => ({
+        data: replaceEqualDeep(s.data, body as T),
+        error: null,
+        hint: null,
+        loading: false,
+        lastUpdated: Date.now(),
+      }));
     } catch (err) {
       if (controller.signal.aborted && controllerRef.current !== controller) return;
       setState((s) => ({

@@ -462,7 +462,7 @@ export function OverviewLive({ initial }: { initial: OfficeSnapshot | null }) {
         className={cn(!demo && live.error && live.data && "opacity-70")}
       >
         {snapshot ? (
-          <OfficeStage snapshot={snapshot} roster={false} />
+          <OfficeStage store={feed.store} roster={false} />
         ) : (
           !live.error && <OfficeSkeleton />
         )}

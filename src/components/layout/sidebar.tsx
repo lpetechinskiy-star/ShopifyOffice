@@ -82,16 +82,18 @@ function NavItems({
   onNavigate?: () => void;
   pathname: string | null;
 }) {
-  const { status } = useSystemStatus();
+  // only the two counters: the list re-renders when one of them changes
+  const pendingApprovals = useSystemStatus((s) => s.status?.pendingApprovals);
+  const runningTasks = useSystemStatus((s) => s.status?.runningTasks);
   const counters: Record<
     string,
     { value: number; tone: "approval" | "working" } | undefined
   > = {
-    "/approvals": status?.pendingApprovals
-      ? { value: status.pendingApprovals, tone: "approval" }
+    "/approvals": pendingApprovals
+      ? { value: pendingApprovals, tone: "approval" }
       : undefined,
-    "/tasks": status?.runningTasks
-      ? { value: status.runningTasks, tone: "working" }
+    "/tasks": runningTasks
+      ? { value: runningTasks, tone: "working" }
       : undefined,
   };
 
@@ -188,12 +190,14 @@ function NavItems({
 }
 
 function SystemFooter({ compact }: { compact: boolean }) {
-  const { status, error } = useSystemStatus();
-  const overallTone = error ? "error" : healthTone(status?.overall);
+  const overall = useSystemStatus((s) => s.status?.overall);
+  const components = useSystemStatus((s) => s.status?.components);
+  const error = useSystemStatus((s) => s.error);
+  const overallTone = error ? "error" : healthTone(overall);
   const overallLabel = error
     ? "Сервер недоступен"
-    : status
-      ? OVERALL_LABEL[status.overall]
+    : overall
+      ? OVERALL_LABEL[overall]
       : "Проверка системы…";
 
   if (compact) {
@@ -225,7 +229,7 @@ function SystemFooter({ compact }: { compact: boolean }) {
       </div>
       <div className="space-y-1.5">
         {(["ollama", "database", "worker", "browser"] as const).map((id) => {
-          const c = status?.components.find((x) => x.id === id);
+          const c = components?.find((x) => x.id === id);
           return (
             <div
               key={id}

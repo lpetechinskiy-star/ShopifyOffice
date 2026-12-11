@@ -28,7 +28,9 @@ function useAgentResults(id: string | null, enabled: boolean) {
     if (!id || !enabled) return;
     const ctrl = new AbortController();
     fetch(`/api/agents/${id}`, { signal: ctrl.signal, cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((r) =>
+        r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
+      )
       .then((v: { results: Result[]; stats: AgentStats }) =>
         setData({ id, value: { state: "ok", ...v } }),
       )
@@ -42,22 +44,37 @@ function useAgentResults(id: string | null, enabled: boolean) {
   return data?.id === id ? data.value : ({ state: "loading" } as const);
 }
 
-function CurrentWork({ agent, fallback }: { agent: AgentOverview; fallback: string }) {
+function CurrentWork({
+  agent,
+  fallback,
+}: {
+  agent: AgentOverview;
+  fallback: string;
+}) {
   const t = agent.activeTask;
   if (!t)
-    return <p className="text-[13px] leading-relaxed text-muted-foreground">{fallback}</p>;
+    return (
+      <p className="text-[13px] leading-relaxed text-muted-foreground">
+        {fallback}
+      </p>
+    );
   return (
     <div className="rounded-[12px] border border-white/[0.06] bg-white/[0.03] p-3">
       <div className="text-[13.5px] leading-snug font-medium">{t.title}</div>
       {t.currentStep && (
-        <div className="mt-1 text-[12px] text-muted-foreground">{t.currentStep}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
+          {t.currentStep}
+        </div>
       )}
-      <div className="mt-3 flex items-center gap-2.5" data-testid="agent-sheet-progress">
+      <div
+        className="mt-3 flex items-center gap-2.5"
+        data-testid="agent-sheet-progress"
+      >
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
           <motion.div
-            className="h-full rounded-full bg-status-working"
-            initial={{ width: 0 }}
-            animate={{ width: `${t.progress}%` }}
+            className="h-full origin-left rounded-full bg-status-working"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: t.progress / 100 }}
             transition={{ duration: duration.slow, ease: ease.out }}
           />
         </div>
@@ -66,7 +83,10 @@ function CurrentWork({ agent, fallback }: { agent: AgentOverview; fallback: stri
         </span>
       </div>
       {t.startedAt && (
-        <div className="mt-2 text-[11.5px] text-muted-foreground" suppressHydrationWarning>
+        <div
+          className="mt-2 text-[11.5px] text-muted-foreground"
+          suppressHydrationWarning
+        >
           Начал {formatRelative(t.startedAt)}
         </div>
       )}
@@ -113,7 +133,9 @@ function Results({ loaded, demo }: { loaded: Loaded | null; demo: boolean }) {
             <div className="flex items-start gap-2">
               <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-status-working" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[12.5px] font-medium">{r.title}</div>
+                <div className="truncate text-[12.5px] font-medium">
+                  {r.title}
+                </div>
                 {r.resultPreview && (
                   <div className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground">
                     {r.resultPreview}
@@ -171,7 +193,9 @@ export function AgentSheet({
                   <SheetTitle className="not-sr-only font-display text-[18px] leading-tight font-semibold tracking-[-0.01em]">
                     {def.name}
                   </SheetTitle>
-                  <div className="truncate text-[12.5px] text-muted-foreground">{def.role}</div>
+                  <div className="truncate text-[12.5px] text-muted-foreground">
+                    {def.role}
+                  </div>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -204,7 +228,8 @@ export function AgentSheet({
                   </h3>
                   {stats && stats.total > 0 && (
                     <span className="text-[11.5px] text-muted-foreground">
-                      готово {stats.completed} · успешно {formatPercent(stats.successRate)}
+                      готово {stats.completed} · успешно{" "}
+                      {formatPercent(stats.successRate)}
                     </span>
                   )}
                 </div>
