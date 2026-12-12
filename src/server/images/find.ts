@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/server/settings";
 import { fetchPage } from "@/server/research/browser";
 import { imageSearch } from "@/server/research/search";
+import { tavilyConfigured } from "@/server/external/tavily";
 import type { PageExtraction } from "@/server/research/extract";
 import type { LlmProvider } from "@/server/ai/provider";
 import { isAbortError } from "@/server/errors";
@@ -150,8 +151,9 @@ export async function findProductImages(
     const hits = await imageSearch(`${query} product`, opts.signal);
     searched = true;
     if (hits.length === 0) {
+      const configured = (await tavilyConfigured()) || (await getSettings("search")).searxngUrl !== null;
       await log(
-        `Картинок для «${product.name}» не найдено: на страницах их нет, а поиск картинок ${(await getSettings("search")).searxngUrl ? "ничего не вернул" : "не настроен (SearXNG)"}`,
+        `Картинок для «${product.name}» не найдено: на страницах их нет, а поиск картинок ${configured ? "ничего не вернул" : "не настроен (нет ключа Tavily и SearXNG)"}`,
       );
     } else {
       added += await attachCandidates(

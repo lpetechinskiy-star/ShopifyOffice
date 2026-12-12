@@ -72,6 +72,22 @@ export async function launchAgentAction(_prev: ActionResult | null, form: FormDa
   }
 }
 
+const REFRESHABLE = ["market-analyst", "supplier-manager", "profit-analyst"] as const;
+
+/** «Обновить» next to stale data: re-runs the agent that collected it, for one product. */
+export async function refreshProductDataAction(productId: string, agentId: string): Promise<ActionResult> {
+  try {
+    if (!(REFRESHABLE as readonly string[]).includes(agentId) || !isAgentId(agentId)) throw new Error("Неизвестный агент");
+    const product = await db.product.findUnique({ where: { id: productId }, select: { id: true } });
+    if (!product) return { ok: false, message: "Товар не найден" };
+    const task = await launchAgentTask(agentId, { text: "", urls: [], productIds: [product.id] });
+    refresh();
+    return { ok: true, message: "Обновление поставлено в очередь", id: task.id };
+  } catch (err) {
+    return fail(err, "Не удалось поставить обновление в очередь");
+  }
+}
+
 export async function decideApprovalAction(id: string, decision: "approve" | "reject", hash: string): Promise<ActionResult> {
   try {
     const a = await decideApproval(id, decision, hash);

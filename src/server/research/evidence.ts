@@ -2,6 +2,10 @@ import { count } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getSettings } from "@/server/settings";
 import { fetchPage, normalizeUrl, type FetchedPage } from "@/server/research/browser";
+import { BOT_NAME, getRobots, isAllowed } from "@/server/research/robots";
+import { detectAccessBarrier } from "@/server/research/extract";
+import { tavilyConfigured, tavilyExtract } from "@/server/external/tavily";
+import { pageImageCandidates } from "@/server/images/candidates";
 import { webSearch } from "@/server/research/search";
 import type { ImageCandidate } from "@/server/images/candidates";
 
@@ -70,14 +74,27 @@ export async function collectEvidence(opts: CollectOptions): Promise<Evidence[]>
     else await opts.log(`Пропущен некорректный URL: ${raw}`);
   }
   for (const q of opts.queries ?? []) {
-    const hits = await webSearch(q, opts.signal);
+    const hits = await webSearch(q, opts.signal, {
+      onFallback: (reason) => opts.log(`Tavily недоступен (${reason}) — ищу через SearXNG`),
+    });
     if (hits.length) await opts.log(`Поиск «${q}»: ${count(hits.length, "результат", "результата", "результатов")}`);
     for (const h of hits) targets.push({ url: h.url, title: h.title, snippet: h.snippet, method: "search" });
   }
   const unique = targets.filter((t, i) => targets.findIndex((x) => x.url === t.url) === i).slice(0, maxPages);
 
+  const viaTavily = await tavilyConfigured();
   for (const target of unique) {
     if (opts.signal?.aborted) break;
+    if (!browser.enabled && viaTavily) {
+      await opts.log(`Чтение страницы через Tavily: ${target.url}`);
+      const read = await readWithTavily(target.url, opts.log);
+      const ev = await saveRead(read, target, opts, `S${ref}`);
+      if (ev) {
+        evidence.push(ev);
+        ref++;
+      }
+      continue;
+    }
     if (!browser.enabled) {
       // Browser disabled: keep only the search snippet, clearly marked.
       if (target.snippet) {
@@ -108,6 +125,18 @@ export async function collectEvidence(opts: CollectOptions): Promise<Evidence[]>
       maxConcurrent: browser.maxConcurrentPages,
       signal: opts.signal,
     });
+    if (page.status === "error" && viaTavily) {
+      // a technical failure (timeout, crash, network) — not a refusal by the
+      // site: Tavily may read the same public page instead
+      await opts.log(`Браузер не открыл страницу (${page.reason ?? "ошибка"}), читаю через Tavily`);
+      const read = await readWithTavily(target.url, opts.log);
+      const ev = await saveRead(read, target, opts, `S${ref}`);
+      if (ev) {
+        evidence.push(ev);
+        ref++;
+        continue;
+      }
+    }
     const product = page.extraction?.products.find((p) => p.offer?.price != null) ?? page.extraction?.products[0] ?? null;
     const offer = product?.offer ?? page.extraction?.metaPrice ?? null;
     const excerpt = page.status === "ok" ? excerptOf(page) : "";
@@ -150,6 +179,84 @@ export async function collectEvidence(opts: CollectOptions): Promise<Evidence[]>
     });
   }
   return evidence;
+}
+
+interface TavilyRead {
+  url: string;
+  status: "ok" | "robots_disallowed" | "error";
+  title: string | null;
+  text: string;
+  images: string[];
+  reason?: string;
+}
+
+/**
+ * Reads a public page through Tavily extract. robots.txt is checked here as
+ * well: a page the site closes to bots is not read by any route.
+ */
+async function readWithTavily(rawUrl: string, log: CollectOptions["log"]): Promise<TavilyRead> {
+  const url = normalizeUrl(rawUrl);
+  if (!url) return { url: rawUrl, status: "error", title: null, text: "", images: [], reason: "Некорректный или локальный URL" };
+  const robots = await getRobots(url.origin, `${BOT_NAME}/0.2`);
+  if (!isAllowed(robots, url.pathname + url.search))
+    return { url: url.href, status: "robots_disallowed", title: null, text: "", images: [], reason: robots.reason ?? "robots.txt запрещает автоматический доступ" };
+  try {
+    const { pages, failed } = await tavilyExtract([url.href]);
+    const page = pages[0];
+    if (!page) return { url: url.href, status: "error", title: null, text: "", images: [], reason: failed[0]?.error ?? "Tavily не прочитал страницу" };
+    const barrier = detectAccessBarrier(page.content, null);
+    if (barrier) return { url: url.href, status: "error", title: page.title, text: "", images: [], reason: barrier };
+    return { url: page.url || url.href, status: "ok", title: page.title, text: page.content, images: page.images };
+  } catch (err) {
+    await log(`Tavily не прочитал страницу: ${err instanceof Error ? err.message : String(err)}`);
+    return { url: url.href, status: "error", title: null, text: "", images: [], reason: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** Stores a Tavily read as a Source; returns evidence when the page was read. */
+async function saveRead(
+  read: TavilyRead,
+  target: { url: string; title?: string; method: string },
+  opts: CollectOptions,
+  ref: string,
+): Promise<Evidence | null> {
+  const excerpt = read.text.slice(0, 3200);
+  const images = pageImageCandidates({ pageImages: read.images.map((src) => ({ src, width: 0, height: 0, area: 0, alt: "" })) }, read.url);
+  const src = await db.source.create({
+    data: {
+      url: read.url,
+      title: read.title ?? target.title ?? null,
+      method: "tavily_extract",
+      status: read.status,
+      dataType: opts.dataType,
+      // text without machine-readable markup: never "verified"
+      reliability: read.status === "ok" ? "unverified" : "unknown",
+      data: read.status === "ok" ? JSON.stringify({ images }) : null,
+      excerpt: read.status === "ok" ? excerpt.slice(0, 1500) : (read.reason ?? null),
+      taskId: opts.taskId,
+      productId: opts.productId ?? null,
+    },
+  });
+  if (read.status !== "ok") {
+    await opts.log(`Источник недоступен (${read.status}): ${read.reason ?? ""}`, { url: read.url });
+    return null;
+  }
+  return {
+    ref,
+    sourceId: src.id,
+    url: read.url,
+    title: read.title,
+    status: "ok",
+    price: null,
+    currency: null,
+    rating: null,
+    reviewCount: null,
+    productName: null,
+    image: images[0]?.url ?? null,
+    images,
+    reviews: [],
+    excerpt,
+  };
 }
 
 /** Compact evidence block for prompts. Structured fields are labelled as such. */

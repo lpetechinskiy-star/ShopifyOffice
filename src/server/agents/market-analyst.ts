@@ -14,6 +14,9 @@ import {
   usdPrice,
 } from "@/server/agents/shared";
 import type { TaskRunner } from "@/server/agents/types";
+import { isAbortError } from "@/server/errors";
+import { englishName } from "@/server/images/find";
+import { collectCompetitorPrices, type CompetitorPrice } from "@/server/research/prices";
 
 const Assessment = z.object({ level: LevelSchema, basis: BasisSchema, explanation: z.string().max(600), refs: z.array(z.string()).max(6) });
 const RefText = z.object({ text: z.string().max(400), refs: z.array(z.string()).max(6) });
@@ -58,10 +61,20 @@ export const marketAnalyst: TaskRunner<z.infer<typeof ProductTargetSchema>, unkn
     for (const product of products) {
       const base = Math.round((i / products.length) * 90);
       await ctx.progress(base + 5, `Источники: ${product.name}`);
+      const query = await englishName(product, ctx.llm, ctx.signal);
+      // Competitor prices on Amazon, Walmart, TikTok Shop and Etsy: each with its link and date.
+      let competitorPrices: CompetitorPrice[] = [];
+      try {
+        competitorPrices = await collectCompetitorPrices(product, query, { taskId: ctx.taskId, log: (m) => ctx.log(m) });
+      } catch (err) {
+        if (ctx.signal.aborted || isAbortError(err)) throw err;
+        await ctx.log(`Цены конкурентов не собраны: ${err instanceof Error ? err.message : String(err)}`, undefined, "warn");
+      }
+      ctx.checkpoint();
       const evidence = await collectEvidence({
         taskId: ctx.taskId,
         productId: product.id,
-        queries: canSearch ? [`${product.name} reviews`, `${product.name} buy online`] : [],
+        queries: canSearch ? [`${query} reviews complaints`, `${query} trend ${new Date().getFullYear()}`] : [],
         urls: input.urls,
         dataType: "competitor_page",
         signal: ctx.signal,
@@ -74,7 +87,11 @@ export const marketAnalyst: TaskRunner<z.infer<typeof ProductTargetSchema>, unkn
         temperature: ctx.temperature ?? undefined,
         signal: ctx.signal,
         schema: MarketReportSchema,
-        prompt: `${productContext(product)}\n\nПроведи анализ рынка США для этого товара.\n\nИСТОЧНИКИ:\n${evidenceForPrompt(evidence)}`,
+        prompt: `${productContext(product)}\n\nПроведи анализ рынка США для этого товара.${
+          competitorPrices.length
+            ? `\n\nЦЕНЫ КОНКУРЕНТОВ (из объявлений, ${competitorPrices[0].retrievedAt.toISOString().slice(0, 10)}):\n${competitorPrices.map((c) => `- $${c.amount} · ${c.platform} · ${c.title}`).join("\n")}`
+            : ""
+        }\n\nИСТОЧНИКИ:\n${evidenceForPrompt(evidence)}`,
       });
       ctx.checkpoint();
 
@@ -95,6 +112,7 @@ export const marketAnalyst: TaskRunner<z.infer<typeof ProductTargetSchema>, unkn
           return { ...c, price: usdPrice(priceEv), priceSourceUrl: usdPrice(priceEv) !== null ? priceEv!.url : null };
         }),
         trends: data.trends.map(fix),
+        competitorPrices: competitorPrices.map((c) => ({ ...c, retrievedAt: c.retrievedAt.toISOString() })),
         sourcesAccessible: evidence.length,
       };
       const saved = await db.report.create({

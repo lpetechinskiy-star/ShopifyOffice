@@ -9,7 +9,8 @@ export type ImageOrigin =
   | "twitter_image"
   | "product_markup"
   | "page_image"
-  | "image_search";
+  | "image_search"
+  | "supplier_api";
 
 export interface ImageCandidate {
   url: string;

@@ -9,7 +9,9 @@ import {
   UnitEconomicsInputSchema,
 } from "@/lib/finance/unit-economics";
 import { OllamaProvider, resolveModel } from "@/server/ai/provider";
-import { getGeminiKey, maskKey, setGeminiKey } from "@/server/ai/secrets";
+import { getSecret, maskKey, setSecret, type SecretName } from "@/server/ai/secrets";
+import { queueMissingImages } from "@/server/images/queue";
+import { count } from "@/lib/format";
 import { getSettings } from "@/server/settings";
 import { errorMessage, TaskError } from "@/server/errors";
 import { saveSettings, type SettingsGroup } from "@/server/settings";
@@ -169,44 +171,54 @@ export interface KeyState {
   mask: string | null;
 }
 
-/** Stores (or removes) the Gemini key in the local SQLite. Only its mask comes back. */
-export async function saveGeminiKeyAction(
+const KEY_RULES: Record<SecretName, { name: string; ok: (key: string) => boolean }> = {
+  gemini: { name: "Gemini", ok: (k) => k.length >= 20 },
+  tavily: { name: "Tavily", ok: (k) => /^tvly-[\w-]{10,}$/.test(k) },
+  cj: { name: "CJ Dropshipping", ok: (k) => k.length >= 16 },
+};
+
+/**
+ * Stores (or removes) an API key in the local SQLite. Only its mask comes
+ * back. The first Tavily key also queues pictures for products without one.
+ */
+export async function saveApiKeyAction(
+  service: SecretName,
   _prev: KeyState,
   form: FormData,
 ): Promise<KeyState> {
-  const current = await getGeminiKey();
+  const rule = KEY_RULES[service];
+  if (!rule) return { ok: false, message: "Неизвестный сервис", mask: null };
+  const current = await getSecret(service);
   if (current?.source === "env")
     return {
       ok: false,
       message: "Ключ задан в .env.local — меняйте его там",
       mask: maskKey(current.key),
     };
+  const mask = current ? maskKey(current.key) : null;
   try {
     if (form.get("remove") === "1") {
-      await setGeminiKey(null);
-      await systemEvent("info", "settings", "Ключ Gemini удалён");
+      await setSecret(service, null);
+      await systemEvent("info", "settings", `Ключ ${rule.name} удалён`);
       refresh();
       return { ok: true, message: "Ключ удалён", mask: null };
     }
     const raw = form.get("apiKey");
     const key = typeof raw === "string" ? raw.trim() : "";
-    if (!key)
-      return {
-        ok: false,
-        message: "Вставьте ключ",
-        mask: current ? maskKey(current.key) : null,
-      };
-    if (key.length < 20 || /\s/.test(key))
-      return {
-        ok: false,
-        message: "Это не похоже на ключ Gemini",
-        mask: current ? maskKey(current.key) : null,
-      };
-    await setGeminiKey(key);
+    if (!key) return { ok: false, message: "Вставьте ключ", mask };
+    if (/\s/.test(key) || !rule.ok(key))
+      return { ok: false, message: `Это не похоже на ключ ${rule.name}`, mask };
+    await setSecret(service, key);
     // the event says that it changed, never what it is
-    await systemEvent("info", "settings", "Ключ Gemini обновлён");
+    await systemEvent("info", "settings", `Ключ ${rule.name} обновлён`);
+    let message = "Ключ сохранён";
+    if (service === "tavily" && !current) {
+      const queued = await queueMissingImages().catch(() => null);
+      if (queued?.count)
+        message = `Ключ сохранён. Подтягиваю картинки для ${count(queued.count, "товара", "товаров", "товаров")} — задача в очереди.`;
+    }
     refresh();
-    return { ok: true, message: "Ключ сохранён", mask: maskKey(key) };
+    return { ok: true, message, mask: maskKey(key) };
   } catch (err) {
     console.error(
       "[settings] key save failed",
@@ -215,8 +227,55 @@ export async function saveGeminiKeyAction(
     return {
       ok: false,
       message: "Не удалось сохранить ключ: база данных недоступна",
-      mask: current ? maskKey(current.key) : null,
+      mask,
     };
+  }
+}
+
+export async function saveGeminiKeyAction(
+  prev: KeyState,
+  form: FormData,
+): Promise<KeyState> {
+  return saveApiKeyAction("gemini", prev, form);
+}
+
+/** «Проверить» for Tavily: the account usage call costs no credits. */
+export async function testTavilyAction(): Promise<ModelTestResult> {
+  const started = Date.now();
+  try {
+    const { tavilyAccount } = await import("@/server/external/tavily");
+    const a = await tavilyAccount();
+    const used =
+      a.planUsage !== null && a.planLimit !== null
+        ? `использовано ${a.planUsage} из ${a.planLimit} кредитов`
+        : a.keyUsage !== null
+          ? `использовано ${a.keyUsage}${a.keyLimit !== null ? ` из ${a.keyLimit}` : ""} кредитов`
+          : null;
+    return {
+      ok: true,
+      message: ["Tavily работает", a.plan ? `тариф ${a.plan}` : null, used].filter(Boolean).join(" · "),
+      durationMs: Date.now() - started,
+    };
+  } catch (err) {
+    if (err instanceof TaskError) return { ok: false, message: err.message, hint: err.hint };
+    return { ok: false, message: errorMessage(err) };
+  }
+}
+
+/** «Проверить» for CJ: exchanges the key for an access token. */
+export async function testCjAction(): Promise<ModelTestResult> {
+  const started = Date.now();
+  try {
+    const { cjCheck } = await import("@/server/external/cj");
+    const { expiresAt } = await cjCheck();
+    return {
+      ok: true,
+      message: `CJ работает · доступ до ${expiresAt.toLocaleDateString("ru-RU")}`,
+      durationMs: Date.now() - started,
+    };
+  } catch (err) {
+    if (err instanceof TaskError) return { ok: false, message: err.message, hint: err.hint };
+    return { ok: false, message: errorMessage(err) };
   }
 }
 

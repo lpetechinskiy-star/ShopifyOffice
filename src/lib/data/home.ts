@@ -1,6 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
+import { hostLabel } from "@/lib/domain/sourced";
 import { AppError } from "@/lib/errors";
 import { getAgentsOverview } from "@/lib/data/agents";
 import { getSystemHealth } from "@/lib/system/health";
@@ -73,6 +74,18 @@ export async function getHomeSnapshot(): Promise<HomeSnapshot> {
         },
       }),
     ]);
+
+  const originIds = best.flatMap((p) => [p.retailSourceId, p.costSourceId]).filter((x): x is string => Boolean(x));
+  const origins = new Map(
+    (originIds.length ? await db.source.findMany({ where: { id: { in: originIds } }, select: { id: true, url: true, retrievedAt: true } }) : []).map((s) => [
+      s.id,
+      { platform: hostLabel(s.url), url: s.url, at: s.retrievedAt.toISOString() },
+    ]),
+  );
+  const originsOf = (p: { retailSourceId: string | null; costSourceId: string | null }) => ({
+    retailSource: p.retailSourceId ? (origins.get(p.retailSourceId) ?? null) : null,
+    costSource: p.costSourceId ? (origins.get(p.costSourceId) ?? null) : null,
+  });
 
   const foundSeries = new Array<number>(DAYS).fill(0);
   const approvalSeries = new Array<number>(DAYS).fill(0);
@@ -156,13 +169,15 @@ export async function getHomeSnapshot(): Promise<HomeSnapshot> {
     approvals: { pending, oldestAt: oldest?.createdAt.toISOString() ?? null, series: approvalSeries },
     agents,
     best: best.map((p) => ({
+      ...originsOf(p),
       id: p.id,
       name: p.name,
       category: p.category,
       costPrice: p.costPrice,
       retailPrice: p.retailPrice,
       currency: p.currency,
-      margin: marginOf(p.costPrice, p.retailPrice),
+      // margin only from two sourced prices
+      margin: p.retailSourceId && p.costSourceId && origins.has(p.retailSourceId) && origins.has(p.costSourceId) ? marginOf(p.costPrice, p.retailPrice) : null,
       demand: p.demand,
       demandBasis: p.demandBasis,
       score: p.score,

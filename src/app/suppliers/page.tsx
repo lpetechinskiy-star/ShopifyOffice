@@ -11,7 +11,8 @@ import { Section } from "@/components/common/section";
 import { EmptyState } from "@/components/common/empty-state";
 import { CsvImport } from "@/components/common/csv-import";
 import { LaunchForm } from "@/components/agents/launch-form";
-import { Price } from "@/components/products/product-bits";
+import { SourcedValue } from "@/components/common/sourced-value";
+import { hostLabel, PRICE_BASIS_LABEL } from "@/lib/domain/sourced";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -66,11 +67,15 @@ async function SuppliersContent() {
                             <span className="font-medium">{s.name}</span>
                           )}
                           <div className="text-[11.5px] text-muted-foreground">
-                            {s.method === "csv_import" ? "CSV" : "страница"} {s.source && `· ${formatDateTime(s.source.retrievedAt.toISOString())}`}
+                            {s.method === "csv_import" ? "CSV" : s.priceBasis ? (PRICE_BASIS_LABEL[s.priceBasis] ?? s.priceBasis) : "страница"} {s.source && `· ${formatDateTime(s.source.retrievedAt.toISOString())}`}
                           </div>
                         </td>
-                        <td className="pr-3 py-2"><Price value={s.unitPrice} currency={s.currency} missing="—" /></td>
-                        <td className="pr-3 py-2"><Price value={s.shippingCost} currency={s.currency} missing="—" /></td>
+                        <td className="pr-3 py-2">
+                          <SourcedValue amount={s.unitPrice} currency={s.currency} platform={s.platform ?? (s.url ? hostLabel(s.url) : null)} url={s.url} date={s.priceCheckedAt ?? s.source?.retrievedAt ?? s.createdAt} note={s.priceNote} refresh={s.product ? { productId: s.product.id, agentId: "supplier-manager" } : undefined} />
+                        </td>
+                        <td className="pr-3 py-2">
+                          <SourcedValue amount={s.shippingCost} currency={s.currency} platform={s.platform ?? (s.url ? hostLabel(s.url) : null)} url={s.url} date={s.priceCheckedAt ?? s.source?.retrievedAt ?? s.createdAt} />
+                        </td>
                         <td className="pr-3 py-2 whitespace-nowrap">{s.shippingDaysMin !== null ? `${s.shippingDaysMin}–${s.shippingDaysMax ?? "?"} дн.` : "—"}</td>
                         <td className="pr-3 py-2 font-mono">{s.moq ?? "—"}</td>
                         <td className="pr-3 py-2"><Badge variant="outline">{RELIABILITY_LABEL[s.reliability] ?? s.reliability}</Badge></td>

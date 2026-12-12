@@ -6,7 +6,7 @@ export type HealthState =
   | "not_configured";
 
 export interface ComponentHealth {
-  id: "llm" | "database" | "ollama" | "worker" | "browser";
+  id: "llm" | "database" | "ollama" | "worker" | "browser" | "search";
   label: string;
   state: HealthState;
   summary: string;

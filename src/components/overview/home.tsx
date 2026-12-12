@@ -38,8 +38,10 @@ import type {
   BestFind,
   FeedEvent,
   HomeSnapshot,
+  PriceOrigin,
 } from "@/lib/data/home-types";
 import { cn } from "@/lib/utils";
+import { isStale, sourceDate } from "@/lib/domain/sourced";
 import { ease } from "@/lib/motion";
 import { AgentOrb, agentColor } from "@/components/common/agent-orb";
 import { ErrorPanel } from "@/components/common/error-panel";
@@ -119,6 +121,23 @@ function money(value: number | null, currency: string): string {
   } catch {
     return value.toFixed(2);
   }
+}
+
+/** A best-find price with its source and date; «нет данных» without one. */
+function SourcedPrice({ value, currency, origin }: { value: number | null; currency: string; origin: PriceOrigin | null | undefined }) {
+  if (origin === undefined) return <>{money(value, currency)}</>; // demo
+  if (value === null || origin === null) return <span className="text-[12px] text-muted-foreground">нет данных</span>;
+  return (
+    <span title={`${origin.platform} · ${sourceDate(origin.at)}`} className="inline-flex flex-col items-end">
+      <a href={origin.url} target="_blank" rel="noreferrer noopener" className="hover:underline" onClick={(e) => e.stopPropagation()}>
+        {money(value, currency)}
+      </a>
+      <span className="text-[10.5px] text-muted-foreground">
+        {sourceDate(origin.at)}
+        {isStale(origin.at) && <span className="ml-1 text-status-approval">устарело</span>}
+      </span>
+    </span>
+  );
 }
 
 function pct(value: number | null): string {
@@ -614,10 +633,10 @@ function BestFinds({ data }: { data: HomeSnapshot }) {
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
-                      {money(p.costPrice, p.currency)}
+                      <SourcedPrice value={p.costPrice} currency={p.currency} origin={p.costSource} />
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
-                      {money(p.retailPrice, p.currency)}
+                      <SourcedPrice value={p.retailPrice} currency={p.currency} origin={p.retailSource} />
                     </td>
                     <td
                       className={cn(

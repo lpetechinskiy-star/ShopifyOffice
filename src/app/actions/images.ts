@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { db } from "@/lib/db";
 import { count } from "@/lib/format";
 import { DuplicateTaskError, enqueueTask } from "@/server/queue/queue";
+import { queueMissingImages } from "@/server/images/queue";
 import type { ActionResult } from "@/app/actions/tasks";
 
 /**
@@ -61,23 +62,18 @@ export async function findImagesAction(
 }
 
 export async function fetchAllImagesAction(): Promise<ActionResult> {
-  const products = await db.product.findMany({
-    where: { images: { none: {} } },
-    orderBy: [{ score: "desc" }, { createdAt: "desc" }],
-    select: { id: true },
-    take: 50,
-  });
-  if (products.length === 0)
-    return { ok: true, message: "У всех товаров уже есть картинки" };
-  const r = await queue(
-    products.map((p) => p.id),
-    `Картинки для ${count(products.length, "товара", "товаров", "товаров")}`,
-    "images:all",
-  );
-  return r.ok
-    ? {
-        ...r,
-        message: `Поиск картинок для ${count(products.length, "товара", "товаров", "товаров")} поставлен в очередь`,
-      }
-    : r;
+  try {
+    const r = await queueMissingImages();
+    if (!r) return { ok: true, message: "У всех товаров уже есть картинки" };
+    refresh();
+    if (r.duplicate) return { ok: false, message: "Поиск картинок уже идёт", id: r.taskId };
+    return {
+      ok: true,
+      message: `Поиск картинок для ${count(r.count, "товара", "товаров", "товаров")} поставлен в очередь`,
+      id: r.taskId,
+    };
+  } catch (err) {
+    console.error("[actions] images", err);
+    return { ok: false, message: "Не удалось поставить поиск картинок в очередь" };
+  }
 }

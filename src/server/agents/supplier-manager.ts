@@ -7,6 +7,9 @@ import { LevelSchema, ProductTargetSchema, productContext, refsToEvidence, resol
 import type { AgentContext, TaskRunner } from "@/server/agents/types";
 import { attachCandidates } from "@/server/images/store";
 import { isAbortError } from "@/server/errors";
+import { englishName } from "@/server/images/find";
+import { platformOf } from "@/server/research/prices";
+import { sourceSuppliers } from "@/server/research/suppliers";
 
 export const Output = z.object({
   suppliers: z
@@ -60,10 +63,18 @@ export const supplierManager: TaskRunner<z.infer<typeof ProductTargetSchema>, un
     for (const product of products) {
       const base = Math.round((i / products.length) * 90);
       await ctx.progress(base + 5, `Поиск поставщиков: ${product.name}`);
+      const query = await englishName(product, ctx.llm, ctx.signal);
+      // Real offers first: CJ API (price, variants, US shipping), else AliExpress/Alibaba pages.
+      const sourced = await sourceSuppliers(product, query, {
+        taskId: ctx.taskId,
+        signal: ctx.signal,
+        log: (m, level) => ctx.log(m, undefined, level),
+      });
+      ctx.checkpoint();
       const evidence = await collectEvidence({
         taskId: ctx.taskId,
         productId: product.id,
-        queries: canSearch ? [`${product.name} wholesale supplier`, `${product.name} dropshipping supplier US shipping`] : [],
+        queries: canSearch ? [`${query} wholesale supplier`, `${query} dropshipping supplier US shipping`] : [],
         urls: input.urls,
         dataType: "supplier_page",
         signal: ctx.signal,
@@ -84,12 +95,16 @@ export const supplierManager: TaskRunner<z.infer<typeof ProductTargetSchema>, un
       });
       ctx.checkpoint();
 
-      const created: { id: string; name: string; url: string | null }[] = [];
+      const created: { id: string; name: string; url: string | null }[] = sourced.map((s) => ({ id: s.id, name: s.name, url: s.url }));
+      supplierIds.push(...sourced.map((s) => s.id));
       for (const s of data.suppliers) {
         const ev = s.ref ? refsToEvidence([s.ref], evidence)[0] : undefined;
         if (!ev) {
           await ctx.log(`Поставщик «${s.name}» пропущен: нет ссылки на доступный источник`, undefined, "warn");
           continue;
+        }
+        if (await db.supplier.findFirst({ where: { productId: product.id, url: ev.url }, select: { id: true } })) {
+          continue; // already saved from CJ or a marketplace page
         }
         const verified = s.verifiedFacts.filter((f) => refsToEvidence([f.ref], evidence).length > 0).map((f) => f.statement);
         const downgraded = s.verifiedFacts.filter((f) => refsToEvidence([f.ref], evidence).length === 0).map((f) => f.statement);
@@ -99,6 +114,10 @@ export const supplierManager: TaskRunner<z.infer<typeof ProductTargetSchema>, un
             url: ev.url,
             productId: product.id,
             unitPrice: usdPrice(ev),
+            platform: platformOf(ev.url),
+            priceBasis: usdPrice(ev) !== null ? (ev.status === "search_snippet" ? "search_snippet" : "markup") : null,
+            priceNote: usdPrice(ev) !== null ? "цена со страницы, без доставки" : null,
+            priceCheckedAt: new Date(),
             shippingDaysMin: s.shippingDaysMin,
             shippingDaysMax: s.shippingDaysMax,
             moq: s.moq,

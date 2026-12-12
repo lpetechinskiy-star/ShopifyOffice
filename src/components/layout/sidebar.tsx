@@ -41,6 +41,7 @@ const COMPONENT_LABEL = {
   database: "SQLite",
   worker: "Worker",
   browser: "Playwright",
+  search: "Поиск",
 } as const;
 const GROUPS: NavGroup[] = ["workspace", "commerce", "operations"];
 
@@ -225,8 +226,8 @@ function useCompactStatus() {
   return [
     // «Gemini · работает», «Gemini · лимит 20 с», «неверный ключ»…
     line("model", "Модель", "llm", () => model?.summary ?? "…"),
-    line("web", "Поиск в сети", "browser", (st) =>
-      st === "ok" ? "готов" : st === "warning" ? "выключен" : "не готов",
+    line("web", "Поиск в сети", "search", (st) =>
+      st === "ok" ? "готов" : "нет ключа",
     ),
     line("queue", "Очередь", "worker", (st) =>
       queued
@@ -244,7 +245,7 @@ function FullStatus() {
   const components = useSystemStatus((s) => s.status?.components);
   return (
     <div className="space-y-1 py-0.5">
-      {(["llm", "ollama", "database", "worker", "browser"] as const).map(
+      {(["llm", "ollama", "database", "worker", "browser", "search"] as const).map(
         (id) => {
           const c = components?.find((x) => x.id === id);
           return (

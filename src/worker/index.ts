@@ -27,6 +27,7 @@ import {
 import { getSettings } from "@/server/settings";
 import { systemEvent } from "@/server/logging";
 import { errorMessage } from "@/server/errors";
+import { pruneCache } from "@/server/external/cache";
 import { geminiLimitUntil } from "@/server/ai/gemini";
 
 /** Tasks at once while Gemini answers (free tier). */
@@ -244,6 +245,10 @@ async function main(): Promise<void> {
     );
   }, HEARTBEAT_MS);
   beatTimer.unref();
+  // expired Tavily/CJ answers: dropped at start and every 6 hours
+  const prune = () => pruneCache().catch(() => 0);
+  await prune();
+  setInterval(() => void prune(), 6 * 60 * 60 * 1000).unref();
   await heartbeat();
   console.log(`[worker] Готов. ID ${workerId}`);
 

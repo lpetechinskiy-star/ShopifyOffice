@@ -156,6 +156,7 @@ model Product {
 
   sources    Source[]
   images     ProductImage[]
+  prices     PricePoint[]
   facts      Fact[]
   suppliers  Supplier[]
   adConcepts AdConcept[]
@@ -244,6 +245,18 @@ model Supplier {
   /// browser | manual_url | csv_import | llm
   method          String   @default("browser")
   sourceId        String?
+  /// CJ | AliExpress | Alibaba | … — where the price comes from
+  platform        String?
+  /// api | markup | page_text | search_snippet | user
+  priceBasis      String?
+  /// e.g. «цена со страницы, без доставки»
+  priceNote       String?
+  /// when the price was read from its source
+  priceCheckedAt  DateTime?
+  /// JSON: [{ vid, name, price, image }]
+  variants        String   @default("[]")
+  /// CJ product id (pid), for refreshing
+  externalId      String?
   taskId          String?
   task            Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
   createdAt       DateTime @default(now())
@@ -378,4 +391,56 @@ model ProductImage {
   @@unique([productId, url])
   @@index([fileKey])
   @@index([url])
+}
+
+/// A price read from a real source: a competitor listing, a supplier offer
+/// or a shipping quote. Every number shown in the app carries its source,
+/// link and date; nothing here is estimated.
+model PricePoint {
+  id         String   @id @default(cuid())
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// competitor | supplier | shipping
+  kind       String
+  amount     Float
+  currency   String   @default("USD")
+  /// Amazon | Walmart | TikTok Shop | Etsy | CJ | AliExpress | Alibaba | …
+  platform   String
+  /// listing title, variant or shipping method
+  label      String?
+  url        String?
+  /// api | markup | page_text | search_snippet
+  basis      String
+  note       String?
+  daysMin    Int?
+  daysMax    Int?
+  sourceId   String?
+  taskId     String?
+  retrievedAt DateTime @default(now())
+
+  @@index([productId, kind])
+}
+
+/// 24-hour cache of paid/limited API answers (Tavily, CJ): the same question
+/// is never asked twice within a day.
+model ApiCache {
+  key       String   @id
+  service   String
+  value     String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// Credits and requests spent per service and month («2026-12»).
+model ApiUsage {
+  service  String
+  month    String
+  credits  Float    @default(0)
+  requests Int      @default(0)
+  cached   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([service, month])
 }

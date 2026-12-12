@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { SourcedValue } from "@/components/common/sourced-value";
+import { hostLabel } from "@/lib/domain/sourced";
 import { DownloadLink } from "@/components/common/download-link";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -11,7 +13,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FilterSelect, Section } from "@/components/common/section";
 import { CsvImport } from "@/components/common/csv-import";
 import { LaunchForm } from "@/components/agents/launch-form";
-import { LevelBasis, Price, ProductStatusBadge, ScoreDial } from "@/components/products/product-bits";
+import { LevelBasis, ProductStatusBadge, ScoreDial } from "@/components/products/product-bits";
 import { Button } from "@/components/ui/button";
 import { ProductThumb } from "@/components/products/product-image";
 import { ImagesButton } from "@/components/products/images-button";
@@ -46,7 +48,7 @@ function ProductCard({ p }: { p: ProductListItem }) {
         <div>
           <div className="text-[11.5px] text-muted-foreground">Цена</div>
           <div className="text-[13px]">
-            <Price value={p.retailPrice} currency={p.currency} />
+            <SourcedValue amount={p.retailSource ? p.retailPrice : null} currency={p.currency} platform={p.retailSource ? hostLabel(p.retailSource.url) : null} date={p.retailSource?.retrievedAt} />
           </div>
         </div>
       </div>
@@ -87,7 +89,7 @@ function ProductTable({ products }: { products: ProductListItem[] }) {
               <td className="px-3"><ProductStatusBadge status={p.status} /></td>
               <td className="px-3"><LevelBasis label="" level={p.demand} basis={p.demandBasis} /></td>
               <td className="px-3"><LevelBasis label="" level={p.competition} basis={p.competitionBasis} /></td>
-              <td className="px-3"><Price value={p.retailPrice} currency={p.currency} missing="—" /></td>
+              <td className="px-3"><SourcedValue amount={p.retailSource ? p.retailPrice : null} currency={p.currency} platform={p.retailSource ? hostLabel(p.retailSource.url) : null} url={p.retailSource?.url} date={p.retailSource?.retrievedAt} /></td>
               <td className="px-3 font-mono tabular-nums">{p.sources}</td>
               <td className="px-3 font-mono tabular-nums">{p.suppliers}</td>
               <td className="px-3 whitespace-nowrap text-muted-foreground">{formatRelative(p.researchedAt)}</td>

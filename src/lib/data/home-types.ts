@@ -18,6 +18,15 @@ export interface BestFind {
   /** local 160 px preview, null when the product has no picture */
   thumb?: string | null;
   agentId: string | null;
+  /** where and when each price was read (null = no source → «нет данных»; absent in the demo) */
+  retailSource?: PriceOrigin | null;
+  costSource?: PriceOrigin | null;
+}
+
+export interface PriceOrigin {
+  platform: string;
+  url: string;
+  at: string;
 }
 
 export type FeedKind = "found" | "approval" | "done" | "failed";

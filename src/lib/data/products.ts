@@ -51,6 +51,10 @@ export async function listProducts(f: ProductFilters) {
     }),
     db.product.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
+  const retailIds = rows.map((p) => p.retailSourceId).filter((x): x is string => Boolean(x));
+  const retailSources = retailIds.length
+    ? new Map((await db.source.findMany({ where: { id: { in: retailIds } }, select: { id: true, url: true, retrievedAt: true } })).map((s) => [s.id, s]))
+    : new Map<string, { id: string; url: string; retrievedAt: Date }>();
   return {
     products: rows.map((p) => ({
       id: p.id,
@@ -60,6 +64,8 @@ export async function listProducts(f: ProductFilters) {
       status: p.status,
       score: p.score,
       retailPrice: p.retailPrice,
+      /** where and when the retail price was read; null = no source → «нет данных» */
+      retailSource: p.retailSourceId ? (retailSources.get(p.retailSourceId) ?? null) : null,
       costPrice: p.costPrice,
       currency: p.currency,
       demand: p.demand,
@@ -89,11 +95,13 @@ export async function getProductDetail(id: string) {
       reports: { orderBy: { createdAt: "desc" } },
       task: { select: { id: true, title: true } },
       images: { orderBy: { position: "asc" } },
+      prices: { orderBy: [{ kind: "asc" }, { amount: "asc" }] },
     },
   });
   if (!p) return null;
-  const [retailSource, activeTasks] = await Promise.all([
+  const [retailSource, costSource, activeTasks] = await Promise.all([
     p.retailSourceId ? db.source.findUnique({ where: { id: p.retailSourceId }, select: { url: true, retrievedAt: true } }) : null,
+    p.costSourceId ? db.source.findUnique({ where: { id: p.costSourceId }, select: { url: true, retrievedAt: true } }) : null,
     db.task.findMany({ where: { status: { in: ["pending", "queued", "running"] }, input: { contains: p.id } }, select: { id: true, title: true, status: true } }),
   ]);
   return {
@@ -103,6 +111,7 @@ export async function getProductDetail(id: string) {
     risks: jsonArray(p.risks),
     competitors: jsonArray(p.competitors),
     retailSource,
+    costSource,
     activeTasks,
     reports: p.reports.map((r) => ({ ...r, data: jsonValue(r.data) })),
     pictures: p.images.map(toPicture),

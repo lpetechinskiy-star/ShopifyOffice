@@ -26,8 +26,20 @@ export function ScoreDial({ score, size = 44 }: { score: number | null; size?: n
   );
 }
 
-/** Level with an explicit basis, e.g. "Высокий · Гипотеза". */
+/**
+ * Level with an explicit basis, e.g. "Высокий · Факт". A level without a
+ * source (a hypothesis) is not a number: it shows «нет данных».
+ */
 export function LevelBasis({ label, level, basis, className }: { label: string; level: string; basis: string; className?: string }) {
+  if (level !== "unknown" && basis === "hypothesis")
+    return (
+      <div className={cn("min-w-0", className)}>
+        {label && <div className="text-[11.5px] text-muted-foreground">{label}</div>}
+        <div className="text-[13px] text-muted-foreground" title={`Гипотеза модели без источника: ${LEVEL_LABEL[level] ?? level}`}>
+          нет данных
+        </div>
+      </div>
+    );
   const unknown = level === "unknown";
   return (
     <div className={cn("min-w-0", className)}>

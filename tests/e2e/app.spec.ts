@@ -269,6 +269,14 @@ test.describe("88 · Командный центр", () => {
     await main.getByTestId("model-test").getByRole("button").click();
     // no key in CI: Gemini (the default) says so plainly
     await expect(main.getByTestId("model-test-result")).toContainText("API-ключ Gemini", { timeout: 30_000 });
+    // Tavily and CJ keys: masked fields, «Проверить» says plainly that no key is set
+    await expect(main.getByTestId("tavily-key-input")).toHaveAttribute("type", "password");
+    await expect(main.getByTestId("cj-key-input")).toHaveAttribute("type", "password");
+    await main.getByTestId("tavily-test").getByRole("button").click();
+    await expect(main.getByTestId("tavily-test-result")).toContainText("Не задан API-ключ Tavily");
+    await main.getByTestId("cj-test").getByRole("button").click();
+    await expect(main.getByTestId("cj-test-result")).toContainText("Не задан API-ключ CJ");
+    await expect(main.getByTestId("tavily-usage")).toContainText("0");
   });
 
   test("agent page shows the real system prompt", async ({ page }) => {

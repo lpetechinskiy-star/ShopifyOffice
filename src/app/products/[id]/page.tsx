@@ -14,11 +14,13 @@ import { FactsList, SourcesList } from "@/components/common/sources-list";
 import { EmptyState } from "@/components/common/empty-state";
 import { LiveRefresh } from "@/components/common/live-refresh";
 import { LaunchForm } from "@/components/agents/launch-form";
-import { LevelBasis, Price, ScoreDial } from "@/components/products/product-bits";
+import { LevelBasis, ScoreDial } from "@/components/products/product-bits";
 import { ProductStatusControl } from "@/components/products/status-control";
 import { MarketReportView } from "@/components/reports/market-report";
 import { ProfitReportView } from "@/components/profit/profit-report";
 import { Badge } from "@/components/ui/badge";
+import { SourcedValue } from "@/components/common/sourced-value";
+import { hostLabel, PRICE_BASIS_LABEL } from "@/lib/domain/sourced";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Товар" };
@@ -45,6 +47,15 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
   const market = d.reports.find((r) => r.kind === "market");
   const profit = d.reports.find((r) => r.kind === "profit");
   const store = d.reports.find((r) => r.kind === "store");
+  const competitorPrices = p.prices.filter((x) => x.kind === "competitor");
+  const variantsOf = (json: string): { vid: string; name: string; price: number | null }[] => {
+    try {
+      const v = JSON.parse(json);
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  };
 
   return (
     <>
@@ -115,13 +126,15 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
               <LevelBasis label="Конкуренция" level={p.competition} basis={p.competitionBasis} />
               <div>
                 <div className="text-[11.5px] text-muted-foreground">Розничная цена</div>
-                <div className="text-[13px]">
-                  <Price value={p.retailPrice} currency={p.currency} />
-                  {d.retailSource && (
-                    <a href={d.retailSource.url} target="_blank" rel="noreferrer noopener" className="ml-1.5 text-[11.5px] text-muted-foreground underline underline-offset-2">
-                      источник
-                    </a>
-                  )}
+                <div className="text-[13px]" data-testid="retail-price">
+                  <SourcedValue
+                    amount={d.retailSource ? p.retailPrice : null}
+                    currency={p.currency}
+                    platform={d.retailSource ? hostLabel(d.retailSource.url) : null}
+                    url={d.retailSource?.url}
+                    date={d.retailSource?.retrievedAt}
+                    refresh={{ productId: p.id, agentId: "market-analyst" }}
+                  />
                 </div>
               </div>
             </div>
@@ -129,6 +142,22 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
               <div><div className="mb-1 text-[12px] text-muted-foreground">Проблема и аудитория</div><p className="text-[13px]">{p.problem ?? "—"}</p><p className="mt-1 text-[12.5px] text-muted-foreground">{p.audience ?? ""}</p></div>
               <div><div className="mb-1 text-[12px] text-muted-foreground">Преимущества</div><List items={d.advantages} empty="Нет данных" /></div>
               <div><div className="mb-1 text-[12px] text-muted-foreground">Риски</div><List items={d.risks} empty="Нет данных" /></div>
+            </div>
+            <div className="mt-4" data-testid="competitor-prices">
+              <div className="mb-1 text-[12px] text-muted-foreground">Цены конкурентов · Amazon, Walmart, TikTok Shop, Etsy</div>
+              {competitorPrices.length ? (
+                <ul className="space-y-1 text-[13px]">
+                  {competitorPrices.map((c) => (
+                    <li key={c.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <SourcedValue amount={c.amount} currency={c.currency} platform={c.platform} url={c.url} date={c.retrievedAt} refresh={{ productId: p.id, agentId: "market-analyst" }} />
+                      {c.label && <span className="min-w-0 truncate text-[12px] text-muted-foreground">{c.label}</span>}
+                      {c.basis !== "api" && <span className="text-[11px] text-muted-foreground">({PRICE_BASIS_LABEL[c.basis] ?? c.basis})</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[12.5px] text-muted-foreground">нет данных — запустите «Анализ рынка» (нужен ключ Tavily)</p>
+              )}
             </div>
             {d.competitors.length > 0 && (
               <div className="mt-4"><div className="mb-1 text-[12px] text-muted-foreground">Конкуренты</div><List items={d.competitors} empty="" /></div>
@@ -145,23 +174,47 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
           <Section title="Поставщики" description="Ни один поставщик не считается проверенным, пока вы сами не связались с ним.">
             {p.suppliers.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-[13px]">
+                <table className="w-full min-w-[720px] text-[13px]">
                   <thead className="text-left text-[12px] text-muted-foreground">
-                    <tr><th className="py-1.5 font-medium">Поставщик</th><th className="font-medium">Цена</th><th className="font-medium">Доставка</th><th className="font-medium">MOQ</th><th className="font-medium">Надёжность</th></tr>
+                    <tr><th className="py-1.5 pr-3 font-medium">Поставщик</th><th className="pr-3 font-medium">Цена</th><th className="pr-3 font-medium">Доставка в США</th><th className="pr-3 font-medium">MOQ</th><th className="font-medium">Надёжность</th></tr>
                   </thead>
                   <tbody className="divide-y">
-                    {p.suppliers.map((s) => (
-                      <tr key={s.id}>
-                        <td className="py-2">
-                          {s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:underline">{s.name}<ExternalLink className="size-3" /></a> : s.name}
-                          <div className="text-[11.5px] text-muted-foreground">{s.method}</div>
-                        </td>
-                        <td><Price value={s.unitPrice} currency={s.currency} missing="—" /></td>
-                        <td>{s.shippingDaysMin !== null ? `${s.shippingDaysMin}–${s.shippingDaysMax ?? "?"} дн.` : "—"}</td>
-                        <td className="font-mono">{s.moq ?? "—"}</td>
-                        <td><Badge variant="outline">{RELIABILITY_LABEL[s.reliability] ?? s.reliability}</Badge></td>
-                      </tr>
-                    ))}
+                    {p.suppliers.map((s) => {
+                      const platform = s.platform ?? (s.url ? hostLabel(s.url) : null);
+                      const checked = s.priceCheckedAt ?? s.createdAt;
+                      const variants = variantsOf(s.variants);
+                      return (
+                        <tr key={s.id} className="align-top" data-testid="supplier-row">
+                          <td className="py-2 pr-3">
+                            {s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:underline">{s.name}<ExternalLink className="size-3" /></a> : s.name}
+                            <div className="text-[11.5px] text-muted-foreground">{s.priceBasis ? PRICE_BASIS_LABEL[s.priceBasis] ?? s.priceBasis : s.method}</div>
+                            {variants.length > 0 && (
+                              <details className="mt-1 text-[12px]">
+                                <summary className="cursor-pointer text-muted-foreground">Варианты: {variants.length}</summary>
+                                <ul className="mt-1 space-y-0.5">
+                                  {variants.slice(0, 12).map((v) => (
+                                    <li key={v.vid} className="flex justify-between gap-3"><span className="truncate">{v.name}</span><span className="font-mono">{v.price !== null ? `$${v.price}` : "нет данных"}</span></li>
+                                  ))}
+                                </ul>
+                              </details>
+                            )}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <SourcedValue amount={s.unitPrice} currency={s.currency} platform={platform} url={s.url} date={checked} note={s.priceNote} refresh={{ productId: p.id, agentId: "supplier-manager" }} />
+                          </td>
+                          <td className="py-2 pr-3">
+                            {s.shippingCost !== null ? (
+                              <SourcedValue amount={s.shippingCost} currency={s.currency} platform={platform} url={s.url} date={checked} />
+                            ) : (
+                              <span className="text-muted-foreground">нет данных</span>
+                            )}
+                            {s.shippingDaysMin !== null && <div className="text-[11.5px] text-muted-foreground">{s.shippingDaysMin}–{s.shippingDaysMax ?? "?"} дн.</div>}
+                          </td>
+                          <td className="py-2 font-mono">{s.moq ?? "—"}</td>
+                          <td className="py-2"><Badge variant="outline">{RELIABILITY_LABEL[s.reliability] ?? s.reliability}</Badge></td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -235,7 +288,9 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
           <Section title="Сведения">
             <dl className="grid grid-cols-2 gap-3">
               <Field label="Исследован">{formatDateTime(p.researchedAt.toISOString())}</Field>
-              <Field label="Закупка"><Price value={p.costPrice} currency={p.currency} /></Field>
+              <Field label="Закупка">
+                <SourcedValue amount={d.costSource ? p.costPrice : null} currency={p.currency} platform={d.costSource ? hostLabel(d.costSource.url) : null} url={d.costSource?.url} date={d.costSource?.retrievedAt} refresh={{ productId: p.id, agentId: "supplier-manager" }} />
+              </Field>
               <Field label="Источник">{p.task ? <Link href={`/tasks/${p.task.id}`} className="underline underline-offset-2">задача</Link> : "импорт / вручную"}</Field>
               <Field label="Факты">{p.facts.length}</Field>
             </dl>

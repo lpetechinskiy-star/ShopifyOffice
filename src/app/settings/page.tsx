@@ -12,8 +12,9 @@ import { Section } from "@/components/common/section";
 import { SystemPanel } from "@/components/settings/system-panel";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { ModelTest } from "@/components/settings/model-test";
-import { GeminiKeyForm } from "@/components/settings/gemini-key";
-import { getGeminiKey, maskKey } from "@/server/ai/secrets";
+import { ApiKeyForm } from "@/components/settings/gemini-key";
+import { getSecret, maskKey, type SecretName } from "@/server/ai/secrets";
+import { monthUsage, type ExternalService } from "@/server/external/cache";
 import {
   aiFields,
   browserFields,
@@ -66,15 +67,41 @@ async function AiForm() {
   return <SettingsForm group="ai" fields={aiFields(ai, installed)} />;
 }
 
-async function GeminiKeyBlock() {
+async function KeyBlock({ service }: { service: SecretName }) {
   await connection();
-  const key = await getGeminiKey();
+  const key = await getSecret(service);
   // only the mask of the key reaches the page
   return (
-    <GeminiKeyForm
+    <ApiKeyForm
+      service={service}
       mask={key ? maskKey(key.key) : null}
       fromEnv={key?.source === "env"}
     />
+  );
+}
+
+/** What Tavily and CJ cost this month, counted by the app itself. */
+async function UsageBlock({ service }: { service: ExternalService }) {
+  await connection();
+  const u = await monthUsage(service);
+  const month = new Date(`${u.month}-01T00:00:00Z`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+  return (
+    <dl className="grid grid-cols-3 gap-2 rounded-lg border bg-background/40 px-3 py-2 text-[12px]" data-testid={`${service}-usage`}>
+      {service === "tavily" && (
+        <div>
+          <dt className="text-muted-foreground">Кредитов за {month}</dt>
+          <dd className="font-mono text-[14px] tabular-nums">{Math.round(u.credits * 10) / 10}</dd>
+        </div>
+      )}
+      <div>
+        <dt className="text-muted-foreground">Запросов</dt>
+        <dd className="font-mono text-[14px] tabular-nums">{u.requests}</dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground">Из кеша (бесплатно)</dt>
+        <dd className="font-mono text-[14px] tabular-nums">{u.cached}</dd>
+      </div>
+    </dl>
   );
 }
 
@@ -115,7 +142,7 @@ function SettingsContent() {
           </Block>
           <div className="mt-4 space-y-3 border-t pt-3">
             <Block title="Ключ Gemini" height={72}>
-              <GeminiKeyBlock />
+              <KeyBlock service="gemini" />
             </Block>
             <ModelTest />
           </div>
@@ -137,12 +164,37 @@ function SettingsContent() {
           </Block>
         </Section>
         <Section
-          title="Поиск"
-          description="Без поискового сервиса агенты работают по вашим ссылкам и CSV. Платные поисковые API не используются."
+          title="Поиск в сети"
+          description="Tavily ищет цены конкурентов (Amazon, Walmart, TikTok Shop, Etsy), отзывы, тренды и фото товаров. Ответы хранятся 24 часа — один и тот же запрос не тратит кредиты дважды. SearXNG — запасной вариант."
         >
-          <Block title="Поиск" height={120}>
-            <SearchForm />
-          </Block>
+          <div className="space-y-3">
+            <Block title="Ключ Tavily" height={72}>
+              <KeyBlock service="tavily" />
+            </Block>
+            <ModelTest kind="tavily" />
+            <Block title="Расход Tavily" height={56}>
+              <UsageBlock service="tavily" />
+            </Block>
+            <div className="border-t pt-3">
+              <Block title="Поиск" height={120}>
+                <SearchForm />
+              </Block>
+            </div>
+          </div>
+        </Section>
+        <Section
+          title="Поставщики"
+          description="CJ Dropshipping: реальная цена, варианты и доставка в США из их калькулятора. Если товара в CJ нет — поставщик ищется через Tavily (AliExpress, Alibaba) с пометкой «цена со страницы, без доставки»."
+        >
+          <div className="space-y-3">
+            <Block title="Ключ CJ" height={72}>
+              <KeyBlock service="cj" />
+            </Block>
+            <ModelTest kind="cj" />
+            <Block title="Запросы к CJ" height={56}>
+              <UsageBlock service="cj" />
+            </Block>
+          </div>
         </Section>
         <Section
           title="Финансовые допущения"
@@ -220,8 +272,8 @@ function SettingsContent() {
             </dd>
             <dt className="text-muted-foreground">Секреты</dt>
             <dd>
-              Ключ Gemini хранится только локально (SQLite или .env.local), в
-              браузер попадают лишь последние 4 символа
+              Ключи Gemini, Tavily и CJ хранятся только локально (SQLite или
+              .env.local), в браузер попадают лишь последние 4 символа
             </dd>
           </dl>
         </Section>

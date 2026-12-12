@@ -249,6 +249,42 @@ export async function checkBrowser(): Promise<ComponentHealth> {
   };
 }
 
+/**
+ * Web search: Tavily (key in Settings) or the self-hosted SearXNG fallback.
+ * Optional — without it agents still read the links you give them.
+ */
+export async function checkSearch(): Promise<ComponentHealth> {
+  try {
+    const { getSecret } = await import("@/server/ai/secrets");
+    const { monthUsage } = await import("@/server/external/cache");
+    const { getSettings } = await import("@/server/settings");
+    const [key, search] = await Promise.all([getSecret("tavily"), getSettings("search")]);
+    if (key) {
+      const u = await monthUsage("tavily");
+      return {
+        id: "search",
+        label: "Поиск в сети",
+        state: "ok",
+        optional: true,
+        summary: `Tavily · ${u.credits} кред. за месяц`,
+        details: { searxng: search.searxngUrl !== null },
+      };
+    }
+    if (search.searxngUrl)
+      return { id: "search", label: "Поиск в сети", state: "ok", optional: true, summary: "SearXNG (без Tavily)" };
+    return {
+      id: "search",
+      label: "Поиск в сети",
+      state: "not_configured",
+      optional: true,
+      summary: "Нет ключа Tavily",
+      hint: "Настройки → Поиск в сети",
+    };
+  } catch {
+    return { id: "search", label: "Поиск в сети", state: "not_configured", optional: true, summary: "Нет данных" };
+  }
+}
+
 const GEMINI_CACHE_MS = 5 * 60_000;
 let geminiCache: { at: number; key: string; value: ComponentHealth } | null =
   null;
@@ -377,10 +413,11 @@ export async function workerLimitUntil(): Promise<number | null> {
 
 export async function getSystemHealth(): Promise<SystemHealth> {
   const database = await checkDatabase();
-  const [ollamaRaw, worker, browser] = await Promise.all([
+  const [ollamaRaw, worker, browser, search] = await Promise.all([
     checkOllama(),
     checkWorker(),
     checkBrowser(),
+    checkSearch(),
   ]);
   const llm = await checkLlm(ollamaRaw);
   // while Gemini answers, Ollama is the spare: shown, never a problem
@@ -393,7 +430,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
         summary: `Запасная · ${ollamaRaw.summary.toLowerCase()}`,
       }
     : ollamaRaw;
-  const components = [llm, database, ollama, worker, browser];
+  const components = [llm, database, ollama, worker, browser, search];
   const { overall, summary } = deriveOverall(components);
   return {
     checkedAt: new Date().toISOString(),

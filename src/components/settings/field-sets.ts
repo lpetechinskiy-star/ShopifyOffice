@@ -202,11 +202,11 @@ export function searchFields(s: AppSettings["search"]): SettingsField[] {
   return [
     {
       name: "searxngUrl",
-      label: "Адрес SearXNG (необязательно)",
+      label: "Адрес SearXNG (запасной поиск, необязательно)",
       type: "text",
       value: s.searxngUrl,
       placeholder: "http://127.0.0.1:8080",
-      hint: "Свой локальный экземпляр с включённым JSON-форматом. Без него агенты работают только по вашим ссылкам и CSV.",
+      hint: "Свой локальный экземпляр с JSON-форматом. Используется, если нет ключа Tavily или Tavily недоступен.",
     },
     {
       name: "maxResults",
