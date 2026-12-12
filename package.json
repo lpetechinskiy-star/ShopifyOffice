@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@react-three/drei": "^10.7.9",

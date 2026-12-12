@@ -52,11 +52,11 @@ function Brand({ compact }: { compact: boolean }) {
         compact && "justify-center px-0",
       )}
     >
-      <LogoMark className="size-9 shrink-0" />
+      <LogoMark size={38} />
       {!compact && (
         <div className="min-w-0 leading-tight">
-          <div className="truncate font-display text-[15px] font-semibold tracking-[-0.015em]">
-            Shopify AI
+          <div className="truncate font-['Space_Grotesk'] text-[16px] font-bold tracking-[-0.06em] text-[#efebe4]">
+            88
           </div>
           <div className="truncate text-[11.5px] tracking-[0.02em] text-muted-foreground">
             Командный центр
@@ -222,7 +222,11 @@ function useCompactStatus() {
   };
   return [
     line("model", "Модель", "ollama", (st) =>
-      st === "ok" ? "запущена" : st === "warning" ? "нет модели" : "не запущена",
+      st === "ok"
+        ? "запущена"
+        : st === "warning"
+          ? "нет модели"
+          : "не запущена",
     ),
     line("web", "Поиск в сети", "browser", (st) =>
       st === "ok" ? "готов" : st === "warning" ? "выключен" : "не готов",
@@ -385,9 +389,9 @@ export function MobileTopBar() {
           <SidebarBody compact={false} onNavigate={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
-      <LogoMark className="size-6" />
+      <LogoMark size={26} />
       <span className="text-[13px] font-semibold tracking-tight">
-        Shopify AI · Командный центр
+        88 · Командный центр
       </span>
     </div>
   );

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const AGENTS = ["product-hunter", "market-analyst", "supplier-manager", "ad-strategist", "profit-analyst", "store-manager"];
 
-test.describe("Shopify AI Command Center", () => {
+test.describe("88 · Командный центр", () => {
   test("sidebar lists all 13 sections and shows live system status", async ({ page }) => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Основная навигация" }).first();
