@@ -2,7 +2,11 @@ import { count } from "@/lib/format";
 import fs from "node:fs";
 import { db, ensureDbReady } from "@/lib/db";
 import { getDatabaseFilePath, getEnv } from "@/lib/env";
-import { deriveOverall, type ComponentHealth, type SystemHealth } from "@/lib/domain/health";
+import {
+  deriveOverall,
+  type ComponentHealth,
+  type SystemHealth,
+} from "@/lib/domain/health";
 import { z } from "zod";
 
 /** The worker writes a heartbeat every few seconds. */
@@ -46,13 +50,16 @@ export async function checkDatabase(): Promise<ComponentHealth> {
 
 const OllamaVersionSchema = z.object({ version: z.string() });
 const OllamaTagsSchema = z.object({
-  models: z.array(z.object({ name: z.string(), size: z.number().optional() })).default([]),
+  models: z
+    .array(z.object({ name: z.string(), size: z.number().optional() }))
+    .default([]),
 });
 
 let ollamaCache: { at: number; value: ComponentHealth } | null = null;
 
 export async function checkOllama(): Promise<ComponentHealth> {
-  if (ollamaCache && Date.now() - ollamaCache.at < OLLAMA_CACHE_MS) return ollamaCache.value;
+  if (ollamaCache && Date.now() - ollamaCache.at < OLLAMA_CACHE_MS)
+    return ollamaCache.value;
   const base = getEnv().OLLAMA_URL.replace(/\/$/, "");
   let value: ComponentHealth;
   try {
@@ -96,7 +103,11 @@ export async function checkOllama(): Promise<ComponentHealth> {
       state: "offline",
       summary: "Не запущена",
       hint: "Установите Ollama с ollama.com и запустите приложение (или `ollama serve`).",
-      details: { url: base, error: message === "fetch failed" ? "нет соединения" : message.slice(0, 200) },
+      details: {
+        url: base,
+        error:
+          message === "fetch failed" ? "нет соединения" : message.slice(0, 200),
+      },
     };
   }
   ollamaCache = { at: Date.now(), value };
@@ -140,8 +151,12 @@ export async function checkWorker(): Promise<ComponentHealth> {
       label: "Worker",
       state: "offline",
       summary: graceful ? "Остановлен" : "Нет ответа",
-      hint: graceful ? "npm run dev запускает веб-интерфейс вместе с worker; отдельно: npm run worker" : "Worker перестал отвечать. Перезапустите его: npm run worker — прерванные задачи вернутся в очередь.",
-      details: graceful ? undefined : { lastBeatAt: beat.lastBeatAt.toISOString() },
+      hint: graceful
+        ? "npm run dev запускает веб-интерфейс вместе с worker; отдельно: npm run worker"
+        : "Worker перестал отвечать. Перезапустите его: npm run worker — прерванные задачи вернутся в очередь.",
+      details: graceful
+        ? undefined
+        : { lastBeatAt: beat.lastBeatAt.toISOString() },
     };
   } catch {
     return {
@@ -161,7 +176,12 @@ const WorkerInfoSchema = z
     browserLaunched: z.boolean().default(false),
     browserPages: z.number().default(0),
   })
-  .catch({ running: 0, maxConcurrent: 2, browserLaunched: false, browserPages: 0 });
+  .catch({
+    running: 0,
+    maxConcurrent: 2,
+    browserLaunched: false,
+    browserPages: 0,
+  });
 
 function parseWorkerInfo(raw: string | null) {
   try {
@@ -171,7 +191,10 @@ function parseWorkerInfo(raw: string | null) {
   }
 }
 
-let browserCache: { at: number; value: { ok: boolean; path: string | null; error?: string } } | null = null;
+let browserCache: {
+  at: number;
+  value: { ok: boolean; path: string | null; error?: string };
+} | null = null;
 
 /** Headless Chromium: installed? enabled in Settings? currently open in the worker? */
 export async function checkBrowser(): Promise<ComponentHealth> {
@@ -193,28 +216,189 @@ export async function checkBrowser(): Promise<ComponentHealth> {
   let enabled = true;
   try {
     const row = await db.setting.findUnique({ where: { key: "browser" } });
-    if (row) enabled = (JSON.parse(row.value) as { enabled?: boolean }).enabled !== false;
+    if (row)
+      enabled =
+        (JSON.parse(row.value) as { enabled?: boolean }).enabled !== false;
   } catch {
     /* settings unavailable: report installation only */
   }
   if (!enabled) {
-    return { id: "browser", label: "Playwright", state: "warning", summary: "Отключён в настройках", hint: "Настройки → Браузер" };
+    return {
+      id: "browser",
+      label: "Playwright",
+      state: "warning",
+      summary: "Отключён в настройках",
+      hint: "Настройки → Браузер",
+    };
   }
-  const beat = await db.workerHeartbeat.findUnique({ where: { id: "main" } }).catch(() => null);
-  const info = beat && Date.now() - beat.lastBeatAt.getTime() <= WORKER_HEARTBEAT_STALE_MS ? parseWorkerInfo(beat.info) : null;
+  const beat = await db.workerHeartbeat
+    .findUnique({ where: { id: "main" } })
+    .catch(() => null);
+  const info =
+    beat && Date.now() - beat.lastBeatAt.getTime() <= WORKER_HEARTBEAT_STALE_MS
+      ? parseWorkerInfo(beat.info)
+      : null;
   return {
     id: "browser",
     label: "Playwright",
     state: "ok",
-    summary: info?.browserLaunched ? `Открыт · страниц: ${info.browserPages}` : "Готов · без окна",
+    summary: info?.browserLaunched
+      ? `Открыт · страниц: ${info.browserPages}`
+      : "Готов · без окна",
     details: { path: installed.path },
   };
 }
 
+const GEMINI_CACHE_MS = 5 * 60_000;
+let geminiCache: { at: number; key: string; value: ComponentHealth } | null =
+  null;
+
+/**
+ * The model the agents use. For Gemini: a key check that spends no tokens
+ * (the model's card), cached for 5 minutes; a rate limit the worker is
+ * waiting out shows up at once from its heartbeat.
+ */
+export async function checkLlm(
+  ollama: ComponentHealth,
+): Promise<ComponentHealth> {
+  const { getSettings } = await import("@/server/settings");
+  const ai = await getSettings("ai").catch(() => null);
+  if (!ai)
+    return {
+      id: "llm",
+      label: "Модель",
+      state: "error",
+      summary: "Нет данных",
+      hint: "Настройки хранятся в SQLite — сначала исправьте базу.",
+    };
+  if (ai.provider === "ollama") {
+    return {
+      id: "llm",
+      label: "Модель",
+      state: ollama.state,
+      summary:
+        ollama.state === "ok"
+          ? "Ollama · работает"
+          : ollama.state === "warning"
+            ? "Ollama · нет модели"
+            : "Ollama · выкл.",
+      hint: ollama.hint,
+      details: { provider: "ollama", model: ai.model },
+    };
+  }
+  const limit = await workerLimitUntil();
+  if (limit) {
+    const s = Math.max(1, Math.ceil((limit - Date.now()) / 1000));
+    return {
+      id: "llm",
+      label: "Модель",
+      state: "warning",
+      summary: `Gemini · лимит ${s} с`,
+      hint: "Бесплатный тариф: задачи продолжатся сами после паузы.",
+      details: { provider: "gemini", model: ai.geminiModel },
+    };
+  }
+  const { getGeminiKey } = await import("@/server/ai/secrets");
+  const key = await getGeminiKey();
+  if (!key) {
+    return {
+      id: "llm",
+      label: "Модель",
+      state: "not_configured",
+      summary: ollama.state === "ok" ? "Ollama · запасная" : "нет ключа Gemini",
+      hint: "Вставьте бесплатный ключ из aistudio.google.com в Настройки → Модель ИИ.",
+      details: { provider: "gemini", model: ai.geminiModel },
+    };
+  }
+  const cacheKey = `${key.key.slice(-6)}:${ai.geminiModel}`;
+  if (
+    geminiCache &&
+    geminiCache.key === cacheKey &&
+    Date.now() - geminiCache.at < GEMINI_CACHE_MS
+  )
+    return geminiCache.value;
+  const { geminiModelInfo } = await import("@/server/ai/gemini");
+  const info = await geminiModelInfo(ai.geminiModel);
+  const value: ComponentHealth = info.ok
+    ? {
+        id: "llm",
+        label: "Модель",
+        state: "ok",
+        summary: "Gemini · работает",
+        details: { provider: "gemini", model: ai.geminiModel },
+      }
+    : {
+        id: "llm",
+        label: "Модель",
+        state: info.kind === "network" ? "offline" : "error",
+        summary:
+          info.kind === "invalid_key"
+            ? "неверный ключ"
+            : info.kind === "region"
+              ? "нет в регионе"
+              : info.kind === "model"
+                ? "нет модели"
+                : info.kind === "network"
+                  ? "нет связи"
+                  : "Gemini · ошибка",
+        hint: info.message,
+        details: { provider: "gemini", model: ai.geminiModel },
+      };
+  // a network blip is re-checked sooner
+  geminiCache = {
+    at:
+      info.ok || info.kind !== "network"
+        ? Date.now()
+        : Date.now() - GEMINI_CACHE_MS + 30_000,
+    key: cacheKey,
+    value,
+  };
+  return value;
+}
+
+/** When the worker's Gemini rate-limit pause ends (ms), if it is waiting. */
+export async function workerLimitUntil(): Promise<number | null> {
+  const beat = await db.workerHeartbeat
+    .findUnique({ where: { id: "main" } })
+    .catch(() => null);
+  if (
+    !beat ||
+    Date.now() - beat.lastBeatAt.getTime() > WORKER_HEARTBEAT_STALE_MS
+  )
+    return null;
+  try {
+    const until = (JSON.parse(beat.info ?? "{}") as { llmLimitUntil?: unknown })
+      .llmLimitUntil;
+    return typeof until === "number" && until > Date.now() ? until : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getSystemHealth(): Promise<SystemHealth> {
   const database = await checkDatabase();
-  const [ollama, worker, browser] = await Promise.all([checkOllama(), checkWorker(), checkBrowser()]);
-  const components = [database, ollama, worker, browser];
+  const [ollamaRaw, worker, browser] = await Promise.all([
+    checkOllama(),
+    checkWorker(),
+    checkBrowser(),
+  ]);
+  const llm = await checkLlm(ollamaRaw);
+  // while Gemini answers, Ollama is the spare: shown, never a problem
+  const gemini = llm.details?.provider === "gemini";
+  const ollama: ComponentHealth = gemini
+    ? {
+        ...ollamaRaw,
+        optional: true,
+        state: ollamaRaw.state === "ok" ? "ok" : "not_configured",
+        summary: `Запасная · ${ollamaRaw.summary.toLowerCase()}`,
+      }
+    : ollamaRaw;
+  const components = [llm, database, ollama, worker, browser];
   const { overall, summary } = deriveOverall(components);
-  return { checkedAt: new Date().toISOString(), overall, overallSummary: summary, components };
+  return {
+    checkedAt: new Date().toISOString(),
+    overall,
+    overallSummary: summary,
+    components,
+  };
 }

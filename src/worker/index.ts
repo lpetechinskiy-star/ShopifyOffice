@@ -1,3 +1,4 @@
+import "./env";
 import "@/lib/zod-ru";
 /**
  * Background worker: executes queued tasks from SQLite.
@@ -17,10 +18,19 @@ import { db, ensureDbReady } from "@/lib/db";
 import { ensureAgentsSeeded } from "@/lib/agents/seed";
 import { executeTask } from "@/server/agents/execute";
 import { browserStats, closeBrowser } from "@/server/research/browser";
-import { claimNextTask, promotePending, recoverInterruptedTasks, refreshWorkflow } from "@/server/queue/queue";
+import {
+  claimNextTask,
+  promotePending,
+  recoverInterruptedTasks,
+  refreshWorkflow,
+} from "@/server/queue/queue";
 import { getSettings } from "@/server/settings";
 import { systemEvent } from "@/server/logging";
 import { errorMessage } from "@/server/errors";
+import { geminiLimitUntil } from "@/server/ai/gemini";
+
+/** Tasks at once while Gemini answers (free tier). */
+const GEMINI_MAX_TASKS = 2;
 
 const VERSION = "0.2.0";
 const HEARTBEAT_MS = 3_000;
@@ -54,15 +64,35 @@ function pidAlive(pid: number): boolean {
 
 async function acquireInstance(): Promise<void> {
   const beat = await db.workerHeartbeat.findUnique({ where: { id: "main" } });
-  if (beat && beat.pid !== process.pid && Date.now() - beat.lastBeatAt.getTime() < STALE_MS && pidAlive(beat.pid)) {
-    console.error(`[worker] Уже запущен другой worker (PID ${beat.pid}). Выход.`);
+  if (
+    beat &&
+    beat.pid !== process.pid &&
+    Date.now() - beat.lastBeatAt.getTime() < STALE_MS &&
+    pidAlive(beat.pid)
+  ) {
+    console.error(
+      `[worker] Уже запущен другой worker (PID ${beat.pid}). Выход.`,
+    );
     process.exit(1);
   }
   const now = new Date();
   await db.workerHeartbeat.upsert({
     where: { id: "main" },
-    create: { id: "main", pid: process.pid, version: VERSION, startedAt: now, lastBeatAt: now, info: "{}" },
-    update: { pid: process.pid, version: VERSION, startedAt: now, lastBeatAt: now, info: "{}" },
+    create: {
+      id: "main",
+      pid: process.pid,
+      version: VERSION,
+      startedAt: now,
+      lastBeatAt: now,
+      info: "{}",
+    },
+    update: {
+      pid: process.pid,
+      version: VERSION,
+      startedAt: now,
+      lastBeatAt: now,
+      info: "{}",
+    },
   });
 }
 
@@ -72,14 +102,27 @@ async function heartbeat(): Promise<void> {
     workerId,
     running: running.size,
     maxConcurrent,
-    tasks: [...running.values()].map((r) => ({ id: r.taskId, title: r.title, agentId: r.agentId })),
+    tasks: [...running.values()].map((r) => ({
+      id: r.taskId,
+      title: r.title,
+      agentId: r.agentId,
+    })),
     browserLaunched: b.launched,
     browserPages: b.activePages,
     stopping,
+    // the office board shows «Лимит Gemini, продолжу через N с»
+    llmLimitUntil: geminiLimitUntil(),
   };
-  await db.workerHeartbeat.update({ where: { id: "main" }, data: { lastBeatAt: new Date(), info: JSON.stringify(info) } });
+  await db.workerHeartbeat.update({
+    where: { id: "main" },
+    data: { lastBeatAt: new Date(), info: JSON.stringify(info) },
+  });
   // Lease renewal for running tasks.
-  if (running.size) await db.task.updateMany({ where: { id: { in: [...running.keys()] } }, data: { heartbeatAt: new Date() } });
+  if (running.size)
+    await db.task.updateMany({
+      where: { id: { in: [...running.keys()] } },
+      data: { heartbeatAt: new Date() },
+    });
 }
 
 async function pollCancellations(): Promise<void> {
@@ -110,17 +153,30 @@ async function fillSlots(): Promise<void> {
       reason: null,
       promise: Promise.resolve(),
     };
-    entry.promise = executeTask(task, { controller, abortReason: () => entry.reason })
+    entry.promise = executeTask(task, {
+      controller,
+      abortReason: () => entry.reason,
+    })
       .then((outcome) => console.log(`[worker] ${task.title} → ${outcome}`))
-      .catch((err: unknown) => console.error("[worker] executeTask crashed", err))
+      .catch((err: unknown) =>
+        console.error("[worker] executeTask crashed", err),
+      )
       .finally(() => running.delete(task.id));
     running.set(task.id, entry);
   }
 }
 
 async function tick(): Promise<void> {
-  const settings = await getSettings("worker");
-  maxConcurrent = settings.maxConcurrentTasks;
+  const [settings, ai] = await Promise.all([
+    getSettings("worker"),
+    getSettings("ai"),
+  ]);
+  // Gemini's free tier allows only a few requests a minute: at most two
+  // tasks at once (each one also waits for a free request slot)
+  maxConcurrent =
+    ai.provider === "gemini"
+      ? Math.min(settings.maxConcurrentTasks, GEMINI_MAX_TASKS)
+      : settings.maxConcurrentTasks;
   await pollCancellations();
   await promotePending();
   await fillSlots();
@@ -140,9 +196,21 @@ async function shutdown(signal: string): Promise<void> {
   ]);
   await closeBrowser();
   try {
-    const parents = await db.task.findMany({ where: { kind: "orchestrator.workflow", status: { in: ["running", "queued"] } }, select: { id: true } });
+    const parents = await db.task.findMany({
+      where: {
+        kind: "orchestrator.workflow",
+        status: { in: ["running", "queued"] },
+      },
+      select: { id: true },
+    });
     for (const p of parents) await refreshWorkflow(p.id);
-    await db.workerHeartbeat.update({ where: { id: "main" }, data: { lastBeatAt: new Date(0), info: JSON.stringify({ stopping: true }) } });
+    await db.workerHeartbeat.update({
+      where: { id: "main" },
+      data: {
+        lastBeatAt: new Date(0),
+        info: JSON.stringify({ stopping: true }),
+      },
+    });
     await systemEvent("info", "worker", "Worker остановлен корректно");
   } catch (err) {
     console.error("[worker] shutdown bookkeeping failed", err);
@@ -156,15 +224,24 @@ async function main(): Promise<void> {
   await ensureAgentsSeeded();
   await acquireInstance();
   const recovered = await recoverInterruptedTasks();
-  await systemEvent("info", "worker", `Worker запущен (PID ${process.pid})`, recovered);
+  await systemEvent(
+    "info",
+    "worker",
+    `Worker запущен (PID ${process.pid})`,
+    recovered,
+  );
   if (recovered.requeued || recovered.failed) {
-    console.log(`[worker] Восстановлено после перезапуска: в очередь ${recovered.requeued}, с ошибкой ${recovered.failed}`);
+    console.log(
+      `[worker] Восстановлено после перезапуска: в очередь ${recovered.requeued}, с ошибкой ${recovered.failed}`,
+    );
   }
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
   const beatTimer = setInterval(() => {
-    heartbeat().catch((err: unknown) => console.error("[worker] heartbeat failed:", errorMessage(err)));
+    heartbeat().catch((err: unknown) =>
+      console.error("[worker] heartbeat failed:", errorMessage(err)),
+    );
   }, HEARTBEAT_MS);
   beatTimer.unref();
   await heartbeat();
@@ -182,6 +259,10 @@ async function main(): Promise<void> {
 
 main().catch(async (err: unknown) => {
   console.error("[worker] fatal:", err);
-  await systemEvent("error", "worker", `Worker аварийно остановлен: ${errorMessage(err)}`).catch(() => undefined);
+  await systemEvent(
+    "error",
+    "worker",
+    `Worker аварийно остановлен: ${errorMessage(err)}`,
+  ).catch(() => undefined);
   process.exit(1);
 });

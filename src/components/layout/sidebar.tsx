@@ -36,6 +36,7 @@ const OVERALL_LABEL = {
   down: "База данных недоступна",
 } as const;
 const COMPONENT_LABEL = {
+  llm: "Модель",
   ollama: "Ollama",
   database: "SQLite",
   worker: "Worker",
@@ -205,6 +206,7 @@ function useCompactStatus() {
   const running = useSystemStatus((s) => s.status?.runningTasks) ?? 0;
   const queued = useSystemStatus((s) => s.status?.queuedTasks) ?? 0;
   const error = useSystemStatus((s) => s.error);
+  const model = components?.find((x) => x.id === "llm");
   const line = (
     key: string,
     label: string,
@@ -221,13 +223,8 @@ function useCompactStatus() {
     };
   };
   return [
-    line("model", "Модель", "ollama", (st) =>
-      st === "ok"
-        ? "запущена"
-        : st === "warning"
-          ? "нет модели"
-          : "не запущена",
-    ),
+    // «Gemini · работает», «Gemini · лимит 20 с», «неверный ключ»…
+    line("model", "Модель", "llm", () => model?.summary ?? "…"),
     line("web", "Поиск в сети", "browser", (st) =>
       st === "ok" ? "готов" : st === "warning" ? "выключен" : "не готов",
     ),
@@ -247,21 +244,23 @@ function FullStatus() {
   const components = useSystemStatus((s) => s.status?.components);
   return (
     <div className="space-y-1 py-0.5">
-      {(["ollama", "database", "worker", "browser"] as const).map((id) => {
-        const c = components?.find((x) => x.id === id);
-        return (
-          <div key={id} className="flex items-center gap-2 text-[12px]">
-            <StatusDot
-              tone={c ? healthTone(c.state) : "neutral"}
-              className="size-1.5"
-            />
-            <span className="w-[70px] shrink-0 opacity-70">
-              {COMPONENT_LABEL[id]}
-            </span>
-            <span>{c?.summary ?? "…"}</span>
-          </div>
-        );
-      })}
+      {(["llm", "ollama", "database", "worker", "browser"] as const).map(
+        (id) => {
+          const c = components?.find((x) => x.id === id);
+          return (
+            <div key={id} className="flex items-center gap-2 text-[12px]">
+              <StatusDot
+                tone={c ? healthTone(c.state) : "neutral"}
+                className="size-1.5"
+              />
+              <span className="w-[70px] shrink-0 opacity-70">
+                {COMPONENT_LABEL[id]}
+              </span>
+              <span>{c?.summary ?? "…"}</span>
+            </div>
+          );
+        },
+      )}
     </div>
   );
 }
@@ -270,6 +269,11 @@ function SystemFooter({ compact }: { compact: boolean }) {
   const overall = useSystemStatus((s) => s.status?.overall);
   const error = useSystemStatus((s) => s.error);
   const lines = useCompactStatus();
+  const cloud = useSystemStatus(
+    (s) =>
+      s.status?.components.find((c) => c.id === "llm")?.details?.provider ===
+      "gemini",
+  );
   const overallTone = error ? "error" : healthTone(overall);
   const overallLabel = error
     ? "Сервер недоступен"
@@ -328,7 +332,7 @@ function SystemFooter({ compact }: { compact: boolean }) {
           </div>
           <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.05] pt-2 font-mono text-[10.5px] text-muted-foreground/60">
             <span>v{APP_VERSION}</span>
-            <span>локально · без облака</span>
+            <span>{cloud ? "Gemini · облако" : "локально"}</span>
           </div>
         </Link>
       </TooltipTrigger>

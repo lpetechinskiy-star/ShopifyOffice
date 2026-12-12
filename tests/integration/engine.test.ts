@@ -38,7 +38,7 @@ beforeEach(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db[t] as any).deleteMany();
   }
-  await m.saveSettings("ai", { model: "qwen2.5:3b" });
+  await m.saveSettings("ai", { provider: "ollama", model: "qwen2.5:3b" });
   await m.saveSettings("search", { searxngUrl: null });
 });
 

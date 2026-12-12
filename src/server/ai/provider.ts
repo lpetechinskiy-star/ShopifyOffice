@@ -2,10 +2,15 @@ import { z } from "zod";
 import { getSettings } from "@/server/settings";
 import { TaskError } from "@/server/errors";
 import { chat, listModels, type ChatMessage } from "@/server/ai/ollama";
+import { geminiGenerate } from "@/server/ai/gemini";
+import { getGeminiKey } from "@/server/ai/secrets";
 
 /**
- * Provider-agnostic LLM layer. Today only the local Ollama provider exists;
- * other providers can implement the same interface later.
+ * Provider-agnostic LLM layer: Google Gemini (cloud, the default) or a local
+ * Ollama model (the fallback), chosen in Settings → Модель ИИ. Every agent
+ * asks through `getLlm()`, which resolves the provider on each request, so
+ * a change in Settings applies at once. Structured replies go through the
+ * same Zod schemas and repair loop whichever model answers.
  */
 export interface StructuredRequest<T> {
   system: string;
@@ -26,13 +31,23 @@ export interface StructuredResult<T> {
 
 export interface LlmProvider {
   readonly id: string;
-  generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>>;
-  generateText(req: { system: string; prompt: string; temperature?: number; signal?: AbortSignal }): Promise<string>;
+  generateStructured<T>(
+    req: StructuredRequest<T>,
+  ): Promise<StructuredResult<T>>;
+  generateText(req: {
+    system: string;
+    prompt: string;
+    temperature?: number;
+    signal?: AbortSignal;
+  }): Promise<string>;
 }
 
-/** JSON Schema for Ollama's `format` field. */
-export function toOllamaSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, { target: "draft-7", unrepresentable: "any" }) as Record<string, unknown>;
+/** JSON Schema for Ollama's `format` field and Gemini's `responseJsonSchema`. */
+export function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const json = z.toJSONSchema(schema, {
+    target: "draft-7",
+    unrepresentable: "any",
+  }) as Record<string, unknown>;
   delete json.$schema;
   return json;
 }
@@ -50,7 +65,12 @@ function describeIssues(error: z.ZodError): string {
     .join("; ");
 }
 
-export async function resolveModel(): Promise<{ model: string; temperature: number; contextTokens: number; timeoutMs: number }> {
+export async function resolveModel(): Promise<{
+  model: string;
+  temperature: number;
+  contextTokens: number;
+  timeoutMs: number;
+}> {
   const s = await getSettings("ai");
   const installed = await listModels();
   if (installed.length === 0) {
@@ -74,13 +94,23 @@ export async function resolveModel(): Promise<{ model: string; temperature: numb
       hint: `Выполните: ollama pull ${s.model} — или выберите другую модель в Настройки → AI.`,
     });
   }
-  return { model: s.model, temperature: s.temperature, contextTokens: s.contextTokens, timeoutMs: s.timeoutSec * 1000 };
+  return {
+    model: s.model,
+    temperature: s.temperature,
+    contextTokens: s.contextTokens,
+    timeoutMs: s.timeoutSec * 1000,
+  };
 }
 
 export class OllamaProvider implements LlmProvider {
   readonly id = "ollama";
 
-  async generateText(req: { system: string; prompt: string; temperature?: number; signal?: AbortSignal }): Promise<string> {
+  async generateText(req: {
+    system: string;
+    prompt: string;
+    temperature?: number;
+    signal?: AbortSignal;
+  }): Promise<string> {
     const cfg = await resolveModel();
     const res = await chat({
       model: cfg.model,
@@ -96,20 +126,12 @@ export class OllamaProvider implements LlmProvider {
     return res.content.trim();
   }
 
-  async generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+  async generateStructured<T>(
+    req: StructuredRequest<T>,
+  ): Promise<StructuredResult<T>> {
     const cfg = await resolveModel();
-    const format = toOllamaSchema(req.schema);
-    const messages: ChatMessage[] = [
-      {
-        role: "system",
-        content: `${req.system}\n\nОтвечай ТОЛЬКО валидным JSON, строго по заданной схеме. Не добавляй текст вне JSON.`,
-      },
-      { role: "user", content: req.prompt },
-    ];
-    const maxRepairs = req.maxRepairs ?? 1;
-    let totalMs = 0;
-    let lastError = "";
-    for (let attempt = 0; attempt <= maxRepairs; attempt++) {
+    const format = toJsonSchema(req.schema);
+    return structured(req, async (messages) => {
       const res = await chat({
         model: cfg.model,
         messages,
@@ -119,35 +141,198 @@ export class OllamaProvider implements LlmProvider {
         timeoutMs: cfg.timeoutMs,
         signal: req.signal,
       });
-      totalMs += res.durationMs;
-      let parsedJson: unknown;
-      try {
-        parsedJson = JSON.parse(stripFences(res.content));
-      } catch {
-        lastError = "модель ответила не в формате JSON";
-        messages.push({ role: "assistant", content: res.content.slice(0, 4000) });
-        messages.push({ role: "user", content: "Ответ не является валидным JSON. Верни исправленный JSON по схеме, без пояснений." });
-        continue;
-      }
-      const result = req.schema.safeParse(parsedJson);
-      if (result.success) return { data: result.data, model: res.model, durationMs: totalMs, repairs: attempt };
-      lastError = describeIssues(result.error);
+      return {
+        content: res.content,
+        model: res.model,
+        durationMs: res.durationMs,
+      };
+    });
+  }
+}
+
+/**
+ * Ask for JSON, validate it with the schema, and on a bad reply show the
+ * model its answer and the problems and ask again (`maxRepairs` times).
+ */
+async function structured<T>(
+  req: StructuredRequest<T>,
+  send: (
+    messages: ChatMessage[],
+  ) => Promise<{ content: string; model: string; durationMs: number }>,
+): Promise<StructuredResult<T>> {
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content: `${req.system}\n\nОтвечай ТОЛЬКО валидным JSON, строго по заданной схеме. Не добавляй текст вне JSON.`,
+    },
+    { role: "user", content: req.prompt },
+  ];
+  const maxRepairs = req.maxRepairs ?? 1;
+  let totalMs = 0;
+  let lastError = "";
+  for (let attempt = 0; attempt <= maxRepairs; attempt++) {
+    const res = await send(messages);
+    totalMs += res.durationMs;
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(stripFences(res.content));
+    } catch {
+      lastError = "модель ответила не в формате JSON";
       messages.push({ role: "assistant", content: res.content.slice(0, 4000) });
       messages.push({
         role: "user",
-        content: `JSON не прошёл проверку: ${lastError}. Исправь и верни полный JSON по схеме.`,
+        content:
+          "Ответ не является валидным JSON. Верни исправленный JSON по схеме, без пояснений.",
       });
+      continue;
     }
-    throw new TaskError(`Модель вернула некорректный результат: ${lastError}`, {
-      retryable: true,
-      code: "LLM_INVALID_OUTPUT",
-      hint: "Повторите задачу; если ошибка повторяется — выберите более крупную модель.",
+    const result = req.schema.safeParse(parsedJson);
+    if (result.success)
+      return {
+        data: result.data,
+        model: res.model,
+        durationMs: totalMs,
+        repairs: attempt,
+      };
+    lastError = describeIssues(result.error);
+    messages.push({ role: "assistant", content: res.content.slice(0, 4000) });
+    messages.push({
+      role: "user",
+      content: `JSON не прошёл проверку: ${lastError}. Исправь и верни полный JSON по схеме.`,
     });
+  }
+  throw new TaskError(`Модель вернула некорректный результат: ${lastError}`, {
+    retryable: true,
+    code: "LLM_INVALID_OUTPUT",
+    hint: "Повторите задачу; если ошибка повторяется — выберите другую модель в Настройки → Модель ИИ.",
+  });
+}
+
+export class GeminiProvider implements LlmProvider {
+  readonly id = "gemini";
+
+  private async config() {
+    const s = await getSettings("ai");
+    return {
+      model: s.geminiModel,
+      temperature: s.temperature,
+      timeoutMs: s.timeoutSec * 1000,
+    };
+  }
+
+  async generateText(req: {
+    system: string;
+    prompt: string;
+    temperature?: number;
+    signal?: AbortSignal;
+  }): Promise<string> {
+    const cfg = await this.config();
+    const res = await geminiGenerate({
+      model: cfg.model,
+      system: req.system,
+      messages: [{ role: "user", content: req.prompt }],
+      temperature: req.temperature ?? cfg.temperature,
+      timeoutMs: cfg.timeoutMs,
+      signal: req.signal,
+    });
+    return res.text.trim();
+  }
+
+  async generateStructured<T>(
+    req: StructuredRequest<T>,
+  ): Promise<StructuredResult<T>> {
+    const cfg = await this.config();
+    const jsonSchema = toJsonSchema(req.schema);
+    return structured(req, async (messages) => {
+      const [system, ...rest] = messages;
+      const res = await geminiGenerate({
+        model: cfg.model,
+        system: system.content,
+        messages: rest.map((m) => ({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: m.content,
+        })),
+        jsonSchema,
+        temperature: req.temperature ?? cfg.temperature,
+        timeoutMs: cfg.timeoutMs,
+        signal: req.signal,
+      });
+      return {
+        content: res.text,
+        model: res.model,
+        durationMs: res.durationMs,
+      };
+    });
+  }
+}
+
+export interface ResolvedLlm {
+  provider: LlmProvider;
+  id: "gemini" | "ollama";
+  model: string;
+  /** Gemini is chosen but has no key: the local model stands in. */
+  fallback: boolean;
+}
+
+const gemini = new GeminiProvider();
+const ollama = new OllamaProvider();
+
+/**
+ * The provider for the next request. Gemini without a key falls back to
+ * Ollama when a local model is ready; otherwise the error says what to do.
+ */
+export async function resolveLlm(): Promise<ResolvedLlm> {
+  const s = await getSettings("ai");
+  if (s.provider === "ollama") {
+    const cfg = await resolveModel();
+    return {
+      provider: ollama,
+      id: "ollama",
+      model: cfg.model,
+      fallback: false,
+    };
+  }
+  if (await getGeminiKey())
+    return {
+      provider: gemini,
+      id: "gemini",
+      model: s.geminiModel,
+      fallback: false,
+    };
+  try {
+    const cfg = await resolveModel();
+    return { provider: ollama, id: "ollama", model: cfg.model, fallback: true };
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    throw new TaskError(
+      `Не задан API-ключ Gemini, а запасная Ollama не готова (${why})`,
+      {
+        retryable: false,
+        code: "GEMINI_NO_KEY",
+        hint: "Получите бесплатный ключ на aistudio.google.com и вставьте его в Настройки → Модель ИИ.",
+      },
+    );
+  }
+}
+
+/** Every agent's model: resolved per request, so Settings apply at once. */
+class SelectedProvider implements LlmProvider {
+  readonly id = "selected";
+  async generateText(req: {
+    system: string;
+    prompt: string;
+    temperature?: number;
+    signal?: AbortSignal;
+  }) {
+    return (await resolveLlm()).provider.generateText(req);
+  }
+  async generateStructured<T>(req: StructuredRequest<T>) {
+    return (await resolveLlm()).provider.generateStructured(req);
   }
 }
 
 let provider: LlmProvider | null = null;
 export function getLlm(): LlmProvider {
-  provider ??= new OllamaProvider();
+  provider ??= new SelectedProvider();
   return provider;
 }

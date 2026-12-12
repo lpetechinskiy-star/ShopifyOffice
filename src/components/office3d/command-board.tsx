@@ -122,6 +122,22 @@ const timeOf = (d: Date) => d.toLocaleTimeString("ru", { hour: "2-digit", minute
  * Wall-clock time, ticking every second on the client. The text node is
  * written directly: a second hand is no reason to re-render React.
  */
+/** Whole seconds left until `iso` (0 once it has passed), ticking every second. */
+function useSecondsUntil(iso: string | null) {
+  const target = iso ? Date.parse(iso) : 0;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!target) return;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= target) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [target]);
+  return target ? Math.max(0, Math.ceil((target - now) / 1000)) : 0;
+}
+
 function Clock({ initial }: { initial: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [first] = useState(() => timeOf(new Date(initial)));
@@ -155,8 +171,10 @@ export const CommandBoard = memo(function CommandBoard({
   demo: boolean;
   compact?: boolean;
 }) {
-  const alert = data.errors[0]?.message ?? data.warnings[0]?.message ?? null;
-  const alertIsError = data.errors.length > 0;
+  const wait = useSecondsUntil(data.llmLimitUntil);
+  const limit = wait > 0 ? `Лимит Gemini, продолжу через ${wait} с` : null;
+  const alert = limit ?? data.errors[0]?.message ?? data.warnings[0]?.message ?? null;
+  const alertIsError = !limit && data.errors.length > 0;
   const tasks = data.workingTasks.slice(0, compact ? 4 : alert ? 2 : 3);
   const more = data.workingTasks.length - tasks.length;
 
@@ -269,7 +287,7 @@ export const CommandBoard = memo(function CommandBoard({
             )}
           >
             <TriangleAlert className="size-[9px] shrink-0" strokeWidth={2.2} />
-            <span className="truncate">{alert}</span>
+            <span className="truncate" data-testid={limit ? "board-llm-limit" : undefined}>{alert}</span>
           </div>
         )}
       </div>

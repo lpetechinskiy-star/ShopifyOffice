@@ -11,7 +11,13 @@ const TagsSchema = z.object({
         name: z.string(),
         size: z.number().optional(),
         modified_at: z.string().optional(),
-        details: z.object({ parameter_size: z.string().optional(), family: z.string().optional() }).partial().optional(),
+        details: z
+          .object({
+            parameter_size: z.string().optional(),
+            family: z.string().optional(),
+          })
+          .partial()
+          .optional(),
       }),
     )
     .default([]),
@@ -70,7 +76,10 @@ function unavailable(cause: string): TaskError {
 }
 
 export async function ollamaVersion(timeoutMs = 1500): Promise<string> {
-  const res = await fetch(`${baseUrl()}/api/version`, { signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+  const res = await fetch(`${baseUrl()}/api/version`, {
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return z.object({ version: z.string() }).parse(await res.json()).version;
 }
@@ -78,7 +87,10 @@ export async function ollamaVersion(timeoutMs = 1500): Promise<string> {
 export async function listModels(timeoutMs = 3000): Promise<OllamaModel[]> {
   let res: Response;
   try {
-    res = await fetch(`${baseUrl()}/api/tags`, { signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+    res = await fetch(`${baseUrl()}/api/tags`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
   } catch (err) {
     throw unavailable(err instanceof Error ? err.message : String(err));
   }
@@ -119,11 +131,14 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
   } catch (err) {
     if (req.signal?.aborted) throw err;
     if (isAbortError(err)) {
-      throw new TaskError(`Модель не ответила за ${Math.round(req.timeoutMs / 1000)} с`, {
-        retryable: true,
-        code: "LLM_TIMEOUT",
-        hint: "Увеличьте тайм-аут в Настройки → AI или выберите модель поменьше.",
-      });
+      throw new TaskError(
+        `Модель не ответила за ${Math.round(req.timeoutMs / 1000)} с`,
+        {
+          retryable: true,
+          code: "LLM_TIMEOUT",
+          hint: "Увеличьте тайм-аут в Настройки → AI или выберите модель поменьше.",
+        },
+      );
     }
     throw unavailable(err instanceof Error ? err.message : String(err));
   }
@@ -136,10 +151,13 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
   }
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new TaskError(`Ollama вернула ошибку HTTP ${res.status}: ${text.slice(0, 200)}`, {
-      retryable: res.status >= 500,
-      code: "LLM_HTTP",
-    });
+    throw new TaskError(
+      `Ollama вернула ошибку HTTP ${res.status}: ${text.slice(0, 200)}`,
+      {
+        retryable: res.status >= 500,
+        code: "LLM_HTTP",
+      },
+    );
   }
   const body = ChatResponseSchema.parse(await res.json());
   return {

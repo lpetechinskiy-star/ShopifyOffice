@@ -15,7 +15,8 @@ test.describe("88 · Командный центр", () => {
     await expect(status.getByTestId("sidebar-status-queue")).toContainText("Очередь");
     // short words that fit: no worker runs during the tests
     await expect(status.getByTestId("sidebar-status-queue")).toContainText("не запущена");
-    await expect(status.getByTestId("sidebar-status-model")).toContainText("не запущена");
+    // Gemini is the default model; without a key it says so instead of pretending
+    await expect(status.getByTestId("sidebar-status-model")).toContainText("нет ключа Gemini");
     await status.hover();
     await expect(page.getByRole("tooltip")).toContainText("SQLite");
     await expect(page.getByRole("tooltip")).toContainText("Подключена");
@@ -198,6 +199,12 @@ test.describe("88 · Командный центр", () => {
     // the avatar bar opens the same side panel as a click on the desk
     await page.locator("main").getByTestId("office-avatar-ad-strategist").click();
     await expect(page.getByTestId("agent-sheet")).toContainText("Luna");
+    // zoomed in: «Все сотрудники» goes back to everyone, the same agent again zooms in
+    await page.locator("main").getByTestId("office-all").click();
+    await expect(page.getByTestId("agent-sheet")).toBeHidden();
+    await expect(page.locator("main").getByTestId("office-all")).toBeHidden();
+    await page.locator("main").getByTestId("office-avatar-ad-strategist").click();
+    await expect(page.getByTestId("agent-sheet")).toContainText("Luna");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("agent-sheet")).toBeHidden();
     await expect(page).toHaveURL(/\/office$/);
@@ -257,8 +264,11 @@ test.describe("88 · Командный центр", () => {
     await expect(page.getByTestId("integrations").filter({ visible: true })).toContainText("Не подключено");
     const main = page.locator("main");
     await expect(main.getByTestId("settings-ai")).toBeVisible();
-    await main.getByTestId("ollama-test").getByRole("button").click();
-    await expect(main.getByTestId("ollama-test").getByRole("status")).toBeVisible({ timeout: 30_000 });
+    // the key field never shows the key itself
+    await expect(main.getByTestId("gemini-key-input")).toHaveAttribute("type", "password");
+    await main.getByTestId("model-test").getByRole("button").click();
+    // no key in CI: Gemini (the default) says so plainly
+    await expect(main.getByTestId("model-test-result")).toContainText("API-ключ Gemini", { timeout: 30_000 });
   });
 
   test("agent page shows the real system prompt", async ({ page }) => {

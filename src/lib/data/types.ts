@@ -35,16 +35,31 @@ export interface WallScreenData {
   queuedCount: number;
   activeAgents: number;
   recentCompleted: (TaskSummary & { agentName: string | null })[];
-  products: { total: number; latest: { id: string; name: string; status: string; researchedAt: string }[] };
+  products: {
+    total: number;
+    latest: {
+      id: string;
+      name: string;
+      status: string;
+      researchedAt: string;
+    }[];
+  };
   pendingApprovals: number;
   failedLast24h: number;
   /**
    * Activity over the last 24 hours in 12 two-hour buckets, oldest first:
    * tasks started, tasks queued, approvals requested, tasks failed.
    */
-  trends: { working: number[]; queued: number[]; approvals: number[]; failed: number[] };
+  trends: {
+    working: number[];
+    queued: number[];
+    approvals: number[];
+    failed: number[];
+  };
   errors: { id: string; message: string; at: string; source: string }[];
   warnings: { id: string; message: string }[];
+  /** The worker is waiting out Gemini's rate limit until then (ISO), or null. */
+  llmLimitUntil: string | null;
 }
 
 export interface OverviewKpis {
@@ -100,11 +115,23 @@ export interface SourceSummary {
 
 export interface AgentDetail {
   overview: AgentOverview;
-  settings: { enabled: boolean; temperature: number | null; maxRetries: number; notes: string; updatedAt: string };
+  settings: {
+    enabled: boolean;
+    temperature: number | null;
+    maxRetries: number;
+    notes: string;
+    updatedAt: string;
+  };
   queue: TaskSummary[];
   history: TaskSummary[];
   results: (TaskSummary & { resultPreview: string | null })[];
   sources: SourceSummary[];
-  errors: { id: string; message: string; at: string; taskId: string | null; taskTitle: string | null }[];
+  errors: {
+    id: string;
+    message: string;
+    at: string;
+    taskId: string | null;
+    taskTitle: string | null;
+  }[];
   stats: AgentStats;
 }

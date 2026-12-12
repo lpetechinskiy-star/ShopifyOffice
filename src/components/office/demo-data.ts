@@ -182,6 +182,7 @@ export function buildDemoSnapshot(tick: number): OfficeSnapshot {
       },
       pendingApprovals: 1,
       failedLast24h: 0,
+      llmLimitUntil: null,
       // demo only: an illustrative day, labelled ДЕМО on the board
       trends: {
         working: [1, 0, 0, 0, 1, 2, 3, 2, 4, 3, 2, 3],

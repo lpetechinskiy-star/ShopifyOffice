@@ -1,6 +1,7 @@
 import "@/lib/zod-ru";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { DEFAULT_GEMINI_MODEL } from "@/server/ai/models";
 
 /**
  * Typed application settings stored in the Setting table (one JSON row per
@@ -8,10 +9,14 @@ import { db } from "@/lib/db";
  * unknown fees stay null until the user enters them.
  */
 export const AiSettingsSchema = z.object({
+  /** Which model answers: Gemini in the cloud (default) or local Ollama */
+  provider: z.enum(["gemini", "ollama"]).default("gemini"),
+  /** Gemini model id; the default is on the free tier */
+  geminiModel: z.string().trim().min(1).default(DEFAULT_GEMINI_MODEL),
   /** Ollama model name; null until the user picks an installed model */
   model: z.string().min(1).nullable().default(null),
   temperature: z.number().min(0).max(2).default(0.4),
-  /** num_ctx passed to Ollama */
+  /** num_ctx passed to Ollama (Gemini sizes its own context) */
   contextTokens: z.number().int().min(1024).max(131072).default(8192),
   /** Per-request timeout */
   timeoutSec: z.number().int().min(10).max(900).default(180),
@@ -64,7 +69,9 @@ export function settingsSchema<G extends SettingsGroup>(group: G) {
   return GROUPS[group];
 }
 
-export async function getSettings<G extends SettingsGroup>(group: G): Promise<SettingsOf<G>> {
+export async function getSettings<G extends SettingsGroup>(
+  group: G,
+): Promise<SettingsOf<G>> {
   const row = await db.setting.findUnique({ where: { key: group } });
   const schema = GROUPS[group];
   let raw: unknown = {};
@@ -91,7 +98,10 @@ export async function getAllSettings(): Promise<AppSettings> {
   return { ai, browser, search, worker, finance };
 }
 
-export async function saveSettings<G extends SettingsGroup>(group: G, value: unknown): Promise<SettingsOf<G>> {
+export async function saveSettings<G extends SettingsGroup>(
+  group: G,
+  value: unknown,
+): Promise<SettingsOf<G>> {
   const current = await getSettings(group);
   const merged = { ...current, ...(value as object) };
   const parsed = GROUPS[group].parse(merged) as SettingsOf<G>;
