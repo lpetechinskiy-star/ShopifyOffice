@@ -1,3 +1,4 @@
+import type { ImageCandidate } from "@/server/images/candidates";
 /**
  * Deterministic extraction of structured product data from HTML.
  * Prices and ratings are taken ONLY from machine-readable markup
@@ -23,6 +24,9 @@ export interface PageExtraction {
   title: string | null;
   metaDescription: string | null;
   ogImage: string | null;
+  twitterImage?: string | null;
+  /** Ordered product picture candidates (filled by the browser) */
+  images?: ImageCandidate[];
   products: ExtractedProduct[];
   /** Open Graph product:price, if present */
   metaPrice: ExtractedOffer | null;
@@ -126,7 +130,11 @@ export function extractFromHtml(html: string): PageExtraction {
   return {
     title: metaContent(html, "property", "og:title") ?? title,
     metaDescription: metaContent(html, "name", "description") ?? metaContent(html, "property", "og:description"),
-    ogImage: metaContent(html, "property", "og:image"),
+    ogImage: metaContent(html, "property", "og:image") ?? metaContent(html, "name", "og:image"),
+    twitterImage:
+      metaContent(html, "name", "twitter:image") ??
+      metaContent(html, "property", "twitter:image") ??
+      metaContent(html, "name", "twitter:image:src"),
     products,
     metaPrice:
       metaAmount !== null

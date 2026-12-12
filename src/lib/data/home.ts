@@ -11,6 +11,7 @@ import {
   type HomeSnapshot,
   type PipelineStage,
 } from "@/lib/data/home-types";
+import { FIRST_IMAGE, thumbOf } from "@/lib/data/images";
 
 const DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,7 +49,7 @@ export async function getHomeSnapshot(): Promise<HomeSnapshot> {
         where: { status: { not: "rejected" } },
         orderBy: [{ score: { sort: "desc", nulls: "last" } }, { researchedAt: "desc" }],
         take: 6,
-        include: { task: { select: { agentId: true } } },
+        include: { task: { select: { agentId: true } }, images: FIRST_IMAGE },
       }),
       db.product.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { task: { select: { agentId: true } } } }),
       db.approval.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
@@ -165,6 +166,7 @@ export async function getHomeSnapshot(): Promise<HomeSnapshot> {
       demand: p.demand,
       demandBasis: p.demandBasis,
       score: p.score,
+      thumb: thumbOf(p.images),
       agentId: p.task?.agentId ?? null,
     })),
     feed,

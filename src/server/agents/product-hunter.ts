@@ -5,6 +5,8 @@ import { collectEvidence, evidenceForPrompt } from "@/server/research/evidence";
 import { searchConfigured } from "@/server/research/search";
 import { BasisSchema, LevelSchema, honestBasis, refsToEvidence, saveFact, usdPrice } from "@/server/agents/shared";
 import type { TaskRunner } from "@/server/agents/types";
+import { findProductImages } from "@/server/images/find";
+import { isAbortError } from "@/server/errors";
 
 export const ProductHunterInput = z.object({
   query: z.string().trim().min(2).max(200),
@@ -15,6 +17,8 @@ export const ProductHunterInput = z.object({
 
 const Candidate = z.object({
   name: z.string().min(2).max(120),
+  /** for the image search; the name itself may be Russian */
+  nameEn: z.string().max(120).optional().describe("название товара на английском"),
   description: z.string().max(600),
   category: z.string().max(80),
   problem: z.string().max(400),
@@ -90,6 +94,7 @@ ${evidenceForPrompt(evidence)}`,
       const existing = await db.product.findFirst({ where: { name: c.name } });
       const data = {
         name: c.name,
+        nameEn: c.nameEn?.trim() || null,
         description: c.description,
         category: c.category,
         problem: c.problem,
@@ -127,6 +132,21 @@ ${evidenceForPrompt(evidence)}`,
       await ctx.log(`Кандидат: ${product.name} — ${breakdown.total}/100`);
     }
     for (const gap of data.dataGaps) await ctx.log(`Пробел в данных: ${gap}`, undefined, "warn");
+
+    // Real product photos from the opened pages (or an image search); a
+    // picture that cannot be fetched never fails the research itself.
+    await ctx.progress(90, "Картинки товаров");
+    let pictures = 0;
+    for (const id of productIds) {
+      ctx.checkpoint();
+      try {
+        pictures += (await findProductImages(id, { signal: ctx.signal, llm: ctx.llm, refetchPages: 0, log: (m) => ctx.log(m) })).added;
+      } catch (err) {
+        if (ctx.signal.aborted || isAbortError(err)) throw err;
+        await ctx.log(`Картинки не загружены: ${err instanceof Error ? err.message : String(err)}`, undefined, "warn");
+      }
+    }
+    if (pictures) await ctx.log(`Картинок товаров сохранено: ${pictures}`);
 
     return {
       productIds,

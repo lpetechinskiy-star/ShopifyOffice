@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { PRODUCT_STATUSES } from "@/lib/domain/product";
 import type { ScoreBreakdown } from "@/lib/domain/scoring";
+import { FIRST_IMAGE, thumbOf, toPicture } from "@/lib/data/images";
 
 export function jsonArray(raw: string | null | undefined): string[] {
   try {
@@ -46,7 +47,7 @@ export async function listProducts(f: ProductFilters) {
       where,
       orderBy: SORTS[f.sort ?? "score"] ?? SORTS.score,
       take: 200,
-      include: { _count: { select: { sources: { where: { status: "ok" } }, suppliers: true, adConcepts: true } } },
+      include: { images: FIRST_IMAGE, _count: { select: { sources: { where: { status: "ok" } }, suppliers: true, adConcepts: true } } },
     }),
     db.product.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
@@ -65,7 +66,7 @@ export async function listProducts(f: ProductFilters) {
       demandBasis: p.demandBasis,
       competition: p.competition,
       competitionBasis: p.competitionBasis,
-      imageUrl: p.imageUrl,
+      thumb: thumbOf(p.images),
       researchedAt: p.researchedAt.toISOString(),
       sources: p._count.sources,
       suppliers: p._count.suppliers,
@@ -87,6 +88,7 @@ export async function getProductDetail(id: string) {
       adConcepts: { orderBy: { createdAt: "desc" } },
       reports: { orderBy: { createdAt: "desc" } },
       task: { select: { id: true, title: true } },
+      images: { orderBy: { position: "asc" } },
     },
   });
   if (!p) return null;
@@ -103,5 +105,6 @@ export async function getProductDetail(id: string) {
     retailSource,
     activeTasks,
     reports: p.reports.map((r) => ({ ...r, data: jsonValue(r.data) })),
+    pictures: p.images.map(toPicture),
   };
 }

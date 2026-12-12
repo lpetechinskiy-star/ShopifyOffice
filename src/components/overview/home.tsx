@@ -54,6 +54,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { ProductThumb } from "@/components/products/product-image";
 
 const POLL_MS = 5_000;
 
@@ -586,7 +587,12 @@ function BestFinds({ data }: { data: HomeSnapshot }) {
                   >
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-3">
-                        <CategoryIcon category={p.category} />
+                        <ProductThumb
+                          src={p.thumb ?? null}
+                          alt=""
+                          className={p.thumb ? undefined : "bg-transparent"}
+                          fallback={<CategoryIcon category={p.category} />}
+                        />
                         <div className="min-w-0">
                           {data.demo ? (
                             <span className="block truncate font-medium">

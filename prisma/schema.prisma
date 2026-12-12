@@ -145,6 +145,8 @@ model Product {
   risks          String   @default("[]")
   competitors    String   @default("[]")
   imageUrl       String?
+  /// English name for image search (the name itself may be in Russian)
+  nameEn         String?
   /// task that created it
   taskId         String?
   task           Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
@@ -153,6 +155,7 @@ model Product {
   updatedAt      DateTime @updatedAt
 
   sources    Source[]
+  images     ProductImage[]
   facts      Fact[]
   suppliers  Supplier[]
   adConcepts AdConcept[]
@@ -352,4 +355,27 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+/// A product photo taken from a public page (never generated), stored
+/// locally as webp: a 160 px square preview and an 800 px large image.
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// file key in data/images: <key>-160.webp and <key>-800.webp
+  fileKey   String
+  /// original image URL and the page it was found on
+  url       String
+  pageUrl   String?
+  /// og_image | twitter_image | product_markup | page_image | image_search
+  origin    String
+  width     Int
+  height    Int
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([productId, url])
+  @@index([fileKey])
+  @@index([url])
 }

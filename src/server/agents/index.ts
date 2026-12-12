@@ -6,11 +6,12 @@ import { adStrategist } from "@/server/agents/ad-strategist";
 import { profitAnalyst } from "@/server/agents/profit-analyst";
 import { storeManager } from "@/server/agents/store-manager";
 import { orchestratorReport } from "@/server/orchestrator/report";
+import { productImagesRunner } from "@/server/images/runner";
 import type { AgentId } from "@/lib/agents/registry";
 
 /** Every task kind the worker can execute. */
 export const RUNNERS: Record<string, TaskRunner<never, unknown>> = Object.fromEntries(
-  [productHunter, marketAnalyst, supplierManager, adStrategist, profitAnalyst, storeManager, orchestratorReport].map((r) => [
+  [productHunter, marketAnalyst, supplierManager, adStrategist, profitAnalyst, storeManager, orchestratorReport, productImagesRunner].map((r) => [
     r.kind,
     r as TaskRunner<never, unknown>,
   ]),

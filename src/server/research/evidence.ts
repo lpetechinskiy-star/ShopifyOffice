@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/server/settings";
 import { fetchPage, normalizeUrl, type FetchedPage } from "@/server/research/browser";
 import { webSearch } from "@/server/research/search";
+import type { ImageCandidate } from "@/server/images/candidates";
 
 /**
  * Collects evidence for an agent: optional search + robots-aware page
@@ -26,6 +27,8 @@ export interface Evidence {
   reviewCount: number | null;
   productName: string | null;
   image: string | null;
+  /** Ordered product picture candidates from the page */
+  images: ImageCandidate[];
   reviews: string[];
   /** Text excerpt given to the model */
   excerpt: string;
@@ -93,7 +96,7 @@ export async function collectEvidence(opts: CollectOptions): Promise<Evidence[]>
         });
         evidence.push({
           ref: `S${ref++}`, sourceId: src.id, url: target.url, title: target.title ?? null, status: "search_snippet",
-          price: null, currency: null, rating: null, reviewCount: null, productName: null, image: null, reviews: [], excerpt: target.snippet,
+          price: null, currency: null, rating: null, reviewCount: null, productName: null, image: null, images: [], reviews: [], excerpt: target.snippet,
         });
       }
       continue;
@@ -141,6 +144,7 @@ export async function collectEvidence(opts: CollectOptions): Promise<Evidence[]>
       reviewCount: product?.reviewCount ?? null,
       productName: product?.name ?? null,
       image: product?.image ?? page.extraction?.ogImage ?? null,
+      images: page.extraction?.images ?? [],
       reviews: product?.reviews ?? [],
       excerpt,
     });

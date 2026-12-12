@@ -9,6 +9,7 @@ import { toTaskSummary } from "@/lib/data/mappers";
 export const TASK_KIND_LABEL: Record<string, string> = {
   "orchestrator.workflow": "Миссия",
   "orchestrator.report": "Итоговый отчёт",
+  "product-images.find": "Картинки товаров",
   "product-hunter.research": "Поиск товаров",
   "market-analyst.analyze": "Анализ рынка",
   "supplier-manager.find": "Поставщики",

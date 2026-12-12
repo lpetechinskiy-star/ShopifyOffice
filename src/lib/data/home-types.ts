@@ -15,6 +15,8 @@ export interface BestFind {
   demandBasis: string;
   score: number | null;
   /** the agent whose task created the product, when known */
+  /** local 160 px preview, null when the product has no picture */
+  thumb?: string | null;
   agentId: string | null;
 }
 

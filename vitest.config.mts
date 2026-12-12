@@ -14,7 +14,7 @@ export default defineConfig({
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     environment: "node",
     globalSetup: ["tests/integration/global-setup.ts"],
-    env: { DATABASE_URL: "file:./data/test/vitest.db" },
+    env: { DATABASE_URL: "file:./data/test/vitest.db", IMAGES_DIR: "data/test/vitest-images" },
     fileParallelism: false,
     testTimeout: 20_000,
   },

@@ -13,6 +13,8 @@ import { CsvImport } from "@/components/common/csv-import";
 import { LaunchForm } from "@/components/agents/launch-form";
 import { LevelBasis, Price, ProductStatusBadge, ScoreDial } from "@/components/products/product-bits";
 import { Button } from "@/components/ui/button";
+import { ProductThumb } from "@/components/products/product-image";
+import { ImagesButton } from "@/components/products/images-button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -30,15 +32,7 @@ function ProductCard({ p }: { p: ProductListItem }) {
   return (
     <Link href={`/products/${p.id}`} className="group flex flex-col rounded-xl border bg-card p-4 shadow-soft transition-colors hover:border-brand/40" data-testid="product-card">
       <div className="flex items-start gap-3">
-        {p.imageUrl ? (
-          // External product image from the source page; not proxied or stored.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.imageUrl} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-12 shrink-0 rounded-lg bg-muted object-cover" />
-        ) : (
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
-            <PackageSearch className="size-5 text-muted-foreground" strokeWidth={1.5} />
-          </div>
-        )}
+        <ProductThumb src={p.thumb} fallback={<PackageSearch className="size-5 text-muted-foreground" strokeWidth={1.5} />} />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-[14px] leading-snug font-semibold group-hover:underline">{p.name}</h3>
           <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{p.category ?? "Категория не указана"}</div>
@@ -80,9 +74,14 @@ function ProductTable({ products }: { products: ProductListItem[] }) {
         <tbody className="divide-y">
           {products.map((p) => (
             <tr key={p.id} className="hover:bg-accent/40">
-              <td className="max-w-[280px] py-2.5 pr-3 pl-4">
-                <Link href={`/products/${p.id}`} className="block truncate font-medium hover:underline">{p.name}</Link>
-                <div className="truncate text-[12px] text-muted-foreground">{p.category ?? "—"}</div>
+              <td className="max-w-[320px] py-2 pr-3 pl-4">
+                <div className="flex items-center gap-3">
+                  <ProductThumb src={p.thumb} fallback={<PackageSearch className="size-4 text-muted-foreground" strokeWidth={1.5} />} />
+                  <div className="min-w-0">
+                    <Link href={`/products/${p.id}`} className="block truncate font-medium hover:underline">{p.name}</Link>
+                    <div className="truncate text-[12px] text-muted-foreground">{p.category ?? "—"}</div>
+                  </div>
+                </div>
               </td>
               <td className="px-3 font-mono tabular-nums">{p.score ?? "—"}</td>
               <td className="px-3"><ProductStatusBadge status={p.status} /></td>
@@ -165,6 +164,7 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
         description="Кандидаты от Mira и ваши импортированные товары. Оценка 0–100: 70% — критерии модели, 30% — подтверждающие источники; без источников не выше 60."
         actions={
           <>
+            <ImagesButton label="Подтянуть картинки" />
             <Button asChild variant="outline" size="sm"><DownloadLink href="/api/export/products?format=csv"><Download /> CSV</DownloadLink></Button>
             <Button asChild variant="outline" size="sm"><DownloadLink href="/api/export/products?format=json"><Download /> JSON</DownloadLink></Button>
           </>

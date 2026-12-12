@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { collectEvidence, evidenceForPrompt } from "@/server/research/evidence";
+import { collectEvidence, evidenceForPrompt, type Evidence } from "@/server/research/evidence";
 import { searchConfigured } from "@/server/research/search";
 import { requestApproval } from "@/server/approvals/service";
 import { LevelSchema, ProductTargetSchema, productContext, refsToEvidence, resolveProducts, saveFact, usdPrice } from "@/server/agents/shared";
-import type { TaskRunner } from "@/server/agents/types";
+import type { AgentContext, TaskRunner } from "@/server/agents/types";
+import { attachCandidates } from "@/server/images/store";
+import { isAbortError } from "@/server/errors";
 
 export const Output = z.object({
   suppliers: z
@@ -27,6 +29,20 @@ export const Output = z.object({
   questions: z.array(z.string().max(300)).min(3).max(10),
   email: z.object({ subject: z.string().max(150), body: z.string().max(3000) }),
 });
+
+/** Supplier pages often carry the clearest product photo: keep up to 3. */
+async function addSupplierPictures(productId: string, evidence: Evidence[], ctx: AgentContext) {
+  try {
+    await attachCandidates(
+      productId,
+      evidence.flatMap((e) => e.images),
+      { want: 3, signal: ctx.signal, log: (m) => ctx.log(m) },
+    );
+  } catch (err) {
+    if (ctx.signal.aborted || isAbortError(err)) throw err;
+    await ctx.log(`Картинки поставщика не загружены: ${err instanceof Error ? err.message : String(err)}`, undefined, "warn");
+  }
+}
 
 export const supplierManager: TaskRunner<z.infer<typeof ProductTargetSchema>, unknown> = {
   kind: "supplier-manager.find",
@@ -54,6 +70,7 @@ export const supplierManager: TaskRunner<z.infer<typeof ProductTargetSchema>, un
         log: (m, d) => ctx.log(m, d),
       });
       ctx.checkpoint();
+      await addSupplierPictures(product.id, evidence, ctx);
       if (evidence.length === 0) {
         await ctx.log(`Для «${product.name}» нет доступных страниц поставщиков. Добавьте URL вручную или импортируйте CSV.`, undefined, "warn");
       }

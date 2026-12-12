@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, CircleCheck } from "lucide-react";
+import { ArrowUpRight, CircleCheck, PackageSearch } from "lucide-react";
 import { getAgentDefinition } from "@/lib/agents/registry";
 import type { AgentOverview, AgentStats, TaskSummary } from "@/lib/data/types";
 import { formatPercent, formatRelative } from "@/lib/format";
@@ -13,13 +13,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { ActivityBadge } from "@/components/common/status-badge";
 import { AgentPortrait } from "@/components/office3d/agent-portrait";
+import { ProductThumb } from "@/components/products/product-image";
 import { cn } from "@/lib/utils";
 
 type Result = TaskSummary & { resultPreview: string | null };
 type Loaded =
   | { state: "loading" }
   | { state: "error" }
-  | { state: "ok"; results: Result[]; stats: AgentStats };
+  | { state: "ok"; results: Result[]; stats: AgentStats; products?: FoundProduct[] };
+type FoundProduct = { id: string; name: string; thumb: string | null };
 
 /** Latest results of one agent, read from SQLite through the API. */
 function useAgentResults(id: string | null, enabled: boolean) {
@@ -31,7 +33,7 @@ function useAgentResults(id: string | null, enabled: boolean) {
       .then((r) =>
         r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
       )
-      .then((v: { results: Result[]; stats: AgentStats }) =>
+      .then((v: { results: Result[]; stats: AgentStats; products?: FoundProduct[] }) =>
         setData({ id, value: { state: "ok", ...v } }),
       )
       .catch((e: unknown) => {
@@ -240,6 +242,31 @@ export function AgentSheet({
                 </div>
                 <Results loaded={loaded} demo={demo} />
               </section>
+
+              {loaded?.state === "ok" && !!loaded.products?.length && (
+                <section data-testid="agent-sheet-products">
+                  <h3 className="mb-2 text-[11px] tracking-[0.12em] text-muted-foreground/75 uppercase">
+                    Последние находки
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {loaded.products.map((p) => (
+                      <Link
+                        key={p.id}
+                        href={`/products/${p.id}`}
+                        title={p.name}
+                        aria-label={p.name}
+                        className="rounded-lg transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-brand"
+                      >
+                        <ProductThumb
+                          src={p.thumb}
+                          alt={p.name}
+                          fallback={<PackageSearch className="size-4 text-muted-foreground" strokeWidth={1.5} />}
+                        />
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
 
             <div className="mt-auto border-t border-white/[0.06] p-5">

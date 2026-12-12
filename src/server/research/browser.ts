@@ -2,6 +2,7 @@ import type { Browser, BrowserContext } from "playwright";
 import { TaskError } from "@/server/errors";
 import { BOT_NAME, getRobots, isAllowed } from "@/server/research/robots";
 import { detectAccessBarrier, extractFromHtml, type PageExtraction } from "@/server/research/extract";
+import { pageImageCandidates, type PageImage } from "@/server/images/candidates";
 
 /**
  * Background browser for public pages.
@@ -102,7 +103,8 @@ function release() {
   if (active === 0) scheduleIdleClose();
 }
 
-async function politeDelay(host: string, delayMs: number, signal?: AbortSignal) {
+/** Waits so that one host gets at most one request per delayMs. */
+export async function politeDelay(host: string, delayMs: number, signal?: AbortSignal) {
   const wait = (lastHit.get(host) ?? 0) + delayMs - Date.now();
   lastHit.set(host, Math.max(Date.now(), (lastHit.get(host) ?? 0) + delayMs));
   if (wait > 0) {
@@ -180,6 +182,16 @@ export async function fetchPage(rawUrl: string, opts: FetchOptions): Promise<Fet
       return { url: url.href, finalUrl: page.url(), status: "error", httpStatus, title: null, text: "", extraction: null, reason: `HTTP ${httpStatus}` };
     }
     const extraction = extractFromHtml(html);
+    const pageImages = ((await page.evaluate(COLLECT_PAGE_IMAGES).catch(() => [])) as PageImage[]);
+    extraction.images = pageImageCandidates(
+      {
+        ogImage: extraction.ogImage,
+        twitterImage: extraction.twitterImage,
+        productImages: extraction.products.map((p) => p.image),
+        pageImages,
+      },
+      page.url(),
+    );
     return { url: url.href, finalUrl: page.url(), status: "ok", httpStatus, title: extraction.title ?? (await page.title().catch(() => null)), text, extraction };
   } catch (err) {
     if (opts.signal?.aborted) throw opts.signal.reason ?? err;
@@ -206,3 +218,26 @@ export async function browserInstalled(): Promise<{ ok: boolean; path: string | 
     return { ok: false, path: null, error: err instanceof Error ? err.message : String(err) };
   }
 }
+
+/**
+ * Runs in the page: every <img> with its declared size. Pictures are not
+ * downloaded while browsing, so sizes come from attributes, srcset and layout.
+ * Kept as plain source so no bundler helper leaks into the page.
+ */
+export const COLLECT_PAGE_IMAGES = `Array.from(document.images).slice(0, 300).map(function (img) {
+  var srcset = img.getAttribute("srcset") || img.getAttribute("data-srcset") || "";
+  var best = "", bestW = 0;
+  srcset.split(",").forEach(function (part) {
+    var bits = part.trim().split(/\\s+/);
+    var w = bits[1] && /w$/.test(bits[1]) ? parseInt(bits[1], 10) : 0;
+    if (bits[0] && w >= bestW) { best = bits[0]; bestW = w; }
+  });
+  var r = img.getBoundingClientRect();
+  return {
+    src: best || img.getAttribute("data-src") || img.getAttribute("src") || "",
+    width: Math.max(Number(img.getAttribute("width")) || 0, bestW),
+    height: Number(img.getAttribute("height")) || 0,
+    area: Math.round(r.width * r.height),
+    alt: img.alt || ""
+  };
+}).filter(function (i) { return i.src; })`;

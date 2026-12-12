@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, ImageOff } from "lucide-react";
 import { getProductDetail } from "@/lib/data/products";
+import { ProductGallery } from "@/components/products/product-image";
+import { ImagesButton } from "@/components/products/images-button";
 import { CRITERIA, CRITERION_LABEL } from "@/lib/domain/scoring";
 import { RELIABILITY_LABEL } from "@/lib/domain/product";
 import { formatDateTime } from "@/lib/format";
@@ -198,6 +200,23 @@ async function ProductContent({ params }: { params: PageProps<"/products/[id]">[
         </div>
 
         <div className="space-y-4">
+          <Section
+            title="Фото"
+            description={d.pictures.length ? "Снимки со страниц товара и поставщиков; картинки не генерируются." : undefined}
+            actions={d.pictures.length ? <ImagesButton productId={p.id} label="Найти ещё" /> : undefined}
+          >
+            {d.pictures.length ? (
+              <ProductGallery pictures={d.pictures} name={p.name} />
+            ) : (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center" data-testid="no-pictures">
+                <ImageOff className="size-6 text-muted-foreground" strokeWidth={1.5} />
+                <p className="text-[12.5px] text-muted-foreground">
+                  Картинок пока нет. Агент возьмёт главное фото со страниц товара или поставщика, а если их нет — найдёт через поиск картинок.
+                </p>
+                <ImagesButton productId={p.id} label="Найти картинки" variant="secondary" />
+              </div>
+            )}
+          </Section>
           <Section title="Поручить агентам" description="Задачи по этому товару. Результаты появятся на этой странице.">
             <div className="space-y-3">
               {(
