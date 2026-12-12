@@ -69,11 +69,36 @@ export function settingsSchema<G extends SettingsGroup>(group: G) {
   return GROUPS[group];
 }
 
+/**
+ * Reads any stored shape without throwing, field by field. Rows saved by an
+ * older version (missing fields, renamed or retyped values, a non-object or
+ * broken JSON) keep every valid field; anything missing or invalid takes its
+ * default. Unknown keys are dropped.
+ */
+export function migrateSettings<G extends SettingsGroup>(
+  group: G,
+  raw: unknown,
+): SettingsOf<G> {
+  const schema = GROUPS[group];
+  const whole = schema.safeParse(raw);
+  if (whole.success) return whole.data as SettingsOf<G>;
+  const src =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const out: Record<string, unknown> = { ...schema.parse({}) };
+  for (const [key, field] of Object.entries(schema.shape)) {
+    if (!(key in src)) continue;
+    const parsed = (field as z.ZodType).safeParse(src[key]);
+    if (parsed.success) out[key] = parsed.data;
+  }
+  return out as SettingsOf<G>;
+}
+
 export async function getSettings<G extends SettingsGroup>(
   group: G,
 ): Promise<SettingsOf<G>> {
   const row = await db.setting.findUnique({ where: { key: group } });
-  const schema = GROUPS[group];
   let raw: unknown = {};
   if (row) {
     try {
@@ -82,9 +107,7 @@ export async function getSettings<G extends SettingsGroup>(
       raw = {};
     }
   }
-  const parsed = schema.safeParse(raw);
-  // A corrupted row falls back to defaults instead of breaking the app.
-  return (parsed.success ? parsed.data : schema.parse({})) as SettingsOf<G>;
+  return migrateSettings(group, raw);
 }
 
 export async function getAllSettings(): Promise<AppSettings> {

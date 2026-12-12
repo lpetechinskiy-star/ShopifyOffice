@@ -2,8 +2,16 @@ import { z } from "zod";
 import { getSettings } from "@/server/settings";
 import { TaskError } from "@/server/errors";
 import { chat, listModels, type ChatMessage } from "@/server/ai/ollama";
-import { geminiGenerate } from "@/server/ai/gemini";
+import type * as GeminiModule from "@/server/ai/gemini";
 import { getGeminiKey } from "@/server/ai/secrets";
+
+/** The SDK loads only when Gemini is actually called. */
+async function geminiGenerate(
+  ...args: Parameters<typeof GeminiModule.geminiGenerate>
+): ReturnType<typeof GeminiModule.geminiGenerate> {
+  const { geminiGenerate: generate } = await import("@/server/ai/gemini");
+  return generate(...args);
+}
 
 /**
  * Provider-agnostic LLM layer: Google Gemini (cloud, the default) or a local

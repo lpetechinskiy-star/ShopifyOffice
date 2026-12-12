@@ -9,7 +9,6 @@ import {
   UnitEconomicsInputSchema,
 } from "@/lib/finance/unit-economics";
 import { OllamaProvider, resolveModel } from "@/server/ai/provider";
-import { geminiGenerate } from "@/server/ai/gemini";
 import { getGeminiKey, maskKey, setGeminiKey } from "@/server/ai/secrets";
 import { getSettings } from "@/server/settings";
 import { errorMessage, TaskError } from "@/server/errors";
@@ -123,6 +122,8 @@ export async function testModelAction(): Promise<ModelTestResult> {
   try {
     const s = await getSettings("ai");
     if (s.provider === "gemini") {
+      // loaded on demand: the SDK never weighs on rendering the settings page
+      const { geminiGenerate } = await import("@/server/ai/gemini");
       const res = await geminiGenerate({
         model: s.geminiModel,
         system: "Ты помощник. Отвечай очень коротко.",

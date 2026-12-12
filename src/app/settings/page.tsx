@@ -3,7 +3,7 @@ import { DownloadLink } from "@/components/common/download-link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Download } from "lucide-react";
-import { getAllSettings } from "@/server/settings";
+import { getSettings } from "@/server/settings";
 import { listModels } from "@/server/ai/ollama";
 import { integrationStatuses } from "@/server/approvals/executors";
 import { APP_VERSION } from "@/lib/navigation";
@@ -22,6 +22,7 @@ import {
   workerFields,
 } from "@/components/settings/field-sets";
 import { Badge } from "@/components/ui/badge";
+import { BlockBoundary } from "@/components/common/block-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Настройки" };
@@ -35,13 +36,73 @@ const EXPORTS = [
   { type: "approvals", label: "Подтверждения" },
 ];
 
-async function SettingsContent() {
+/** One independently loaded block: its own skeleton and its own error. */
+function Block({
+  title,
+  height = 160,
+  children,
+}: {
+  title: string;
+  height?: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <BlockBoundary title={title}>
+      <Suspense
+        fallback={<Skeleton className="rounded-lg" style={{ height }} />}
+      >
+        {children}
+      </Suspense>
+    </BlockBoundary>
+  );
+}
+
+async function AiForm() {
   await connection();
-  const [settings, installed, key] = await Promise.all([
-    getAllSettings(),
+  const [ai, installed] = await Promise.all([
+    getSettings("ai"),
     listModels().catch(() => null),
-    getGeminiKey(),
   ]);
+  return <SettingsForm group="ai" fields={aiFields(ai, installed)} />;
+}
+
+async function GeminiKeyBlock() {
+  await connection();
+  const key = await getGeminiKey();
+  // only the mask of the key reaches the page
+  return (
+    <GeminiKeyForm
+      mask={key ? maskKey(key.key) : null}
+      fromEnv={key?.source === "env"}
+    />
+  );
+}
+
+async function WorkerForm() {
+  await connection();
+  const s = await getSettings("worker");
+  return <SettingsForm group="worker" fields={workerFields(s)} columns={1} />;
+}
+
+async function BrowserForm() {
+  await connection();
+  const s = await getSettings("browser");
+  return <SettingsForm group="browser" fields={browserFields(s)} />;
+}
+
+async function SearchForm() {
+  await connection();
+  const s = await getSettings("search");
+  return <SettingsForm group="search" fields={searchFields(s)} />;
+}
+
+async function FinanceForm() {
+  await connection();
+  const s = await getSettings("finance");
+  return <SettingsForm group="finance" fields={financeFields(s)} columns={3} />;
+}
+
+function SettingsContent() {
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-4">
@@ -49,13 +110,13 @@ async function SettingsContent() {
           title="Модель ИИ"
           description="Gemini (облако Google) — основной вариант, Ollama (локально) — запасной. Все агенты используют выбранного провайдера."
         >
-          <SettingsForm group="ai" fields={aiFields(settings.ai, installed)} />
+          <Block title="Модель ИИ" height={260}>
+            <AiForm />
+          </Block>
           <div className="mt-4 space-y-3 border-t pt-3">
-            {/* only the mask of the key reaches the page */}
-            <GeminiKeyForm
-              mask={key ? maskKey(key.key) : null}
-              fromEnv={key?.source === "env"}
-            />
+            <Block title="Ключ Gemini" height={72}>
+              <GeminiKeyBlock />
+            </Block>
             <ModelTest />
           </div>
         </Section>
@@ -63,36 +124,33 @@ async function SettingsContent() {
           title="Worker и очередь"
           description="Фоновый процесс, который выполняет задачи агентов."
         >
-          <SettingsForm
-            group="worker"
-            fields={workerFields(settings.worker)}
-            columns={1}
-          />
+          <Block title="Worker и очередь" height={72}>
+            <WorkerForm />
+          </Block>
         </Section>
         <Section
           title="Браузер"
           description="Playwright открывает только публичные страницы. CAPTCHA, авторизация, платный доступ и запреты robots.txt не обходятся — такие источники помечаются как недоступные."
         >
-          <SettingsForm
-            group="browser"
-            fields={browserFields(settings.browser)}
-          />
+          <Block title="Браузер">
+            <BrowserForm />
+          </Block>
         </Section>
         <Section
           title="Поиск"
           description="Без поискового сервиса агенты работают по вашим ссылкам и CSV. Платные поисковые API не используются."
         >
-          <SettingsForm group="search" fields={searchFields(settings.search)} />
+          <Block title="Поиск" height={120}>
+            <SearchForm />
+          </Block>
         </Section>
         <Section
           title="Финансовые допущения"
           description="Используются агентом Felix и калькулятором. Пустое поле = «неизвестно», а не ноль."
         >
-          <SettingsForm
-            group="finance"
-            fields={financeFields(settings.finance)}
-            columns={3}
-          />
+          <Block title="Финансовые допущения">
+            <FinanceForm />
+          </Block>
         </Section>
       </div>
       <div className="space-y-4">
@@ -100,7 +158,9 @@ async function SettingsContent() {
           title="Система"
           description="Модель, SQLite, Ollama, worker и Playwright"
         >
-          <SystemPanel />
+          <BlockBoundary title="Система">
+            <SystemPanel />
+          </BlockBoundary>
         </Section>
         <Section
           title="Внешние интеграции"
@@ -178,9 +238,7 @@ export default function SettingsPage() {
         title="Настройки"
         description="Параметры модели, очереди, браузера и расчётов. Всё хранится в локальной SQLite."
       />
-      <Suspense fallback={<Skeleton className="h-[600px] rounded-xl" />}>
-        <SettingsContent />
-      </Suspense>
+      <SettingsContent />
     </>
   );
 }
