@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/lib/guard-action";
 import { useState, useTransition } from "react";
 import { setProductStatusAction } from "@/app/actions/tasks";
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, type ProductStatus } from "@/lib/domain/product";
@@ -21,7 +22,7 @@ export function ProductStatusControl({ id, status }: { id: string; status: strin
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const r = await setProductStatusAction(id, s);
+                const r = await callAction(() => setProductStatusAction(id, s));
                 if (r.ok) setCurrent(s);
                 setError(r.ok ? null : r.message);
               })

@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/lib/guard-action";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Check, Copy, LoaderCircle, ShieldAlert, X } from "lucide-react";
@@ -79,7 +80,7 @@ export function ApprovalCard({ a }: { a: ApprovalCardData }) {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const isEmail = a.actionType === "send_email" && a.payload && typeof a.payload === "object";
-  const decide = (d: "approve" | "reject") => start(async () => setResult(await decideApprovalAction(a.id, d, a.payloadHash)));
+  const decide = (d: "approve" | "reject") => start(async () => setResult(await callAction(() => decideApprovalAction(a.id, d, a.payloadHash))));
 
   return (
     <article className="rounded-xl border border-status-approval/30 bg-card shadow-soft" data-testid="approval-card">

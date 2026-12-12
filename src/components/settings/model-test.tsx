@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/lib/guard-action";
 import { useState, useTransition } from "react";
 import { LoaderCircle, PlugZap } from "lucide-react";
 import { testModelAction, type ModelTestResult } from "@/app/actions/settings";
@@ -17,7 +18,9 @@ export function ModelTest() {
         size="sm"
         variant="outline"
         disabled={pending}
-        onClick={() => start(async () => setResult(await testModelAction()))}
+        onClick={() =>
+          start(async () => setResult(await callAction(testModelAction)))
+        }
       >
         {pending ? <LoaderCircle className="animate-spin" /> : <PlugZap />}{" "}
         Проверить

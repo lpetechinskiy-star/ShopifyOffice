@@ -1,5 +1,6 @@
 "use client";
 
+import { guardAction } from "@/lib/guard-action";
 import { useActionState, useState } from "react";
 import { Check, LoaderCircle } from "lucide-react";
 import { saveAgentSettings, type SaveSettingsState } from "@/app/agents/[slug]/actions";
@@ -18,7 +19,7 @@ export function AgentSettingsForm({
   agentId: string;
   defaults: { enabled: boolean; temperature: number | null; maxRetries: number; notes: string };
 }) {
-  const [state, action, pending] = useActionState(saveAgentSettings.bind(null, agentId), INITIAL);
+  const [state, action, pending] = useActionState(guardAction(saveAgentSettings.bind(null, agentId)), INITIAL);
   const [enabled, setEnabled] = useState(defaults.enabled);
   const err = state.fieldErrors;
 

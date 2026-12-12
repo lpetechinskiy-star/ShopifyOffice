@@ -1,5 +1,6 @@
 "use client";
 
+import { guardAction } from "@/lib/guard-action";
 import { useActionState } from "react";
 import { KeyRound, LoaderCircle } from "lucide-react";
 import { saveGeminiKeyAction, type KeyState } from "@/app/actions/settings";
@@ -19,7 +20,7 @@ export function GeminiKeyForm({
   fromEnv: boolean;
 }) {
   const [state, action, pending] = useActionState<KeyState, FormData>(
-    saveGeminiKeyAction,
+    guardAction(saveGeminiKeyAction),
     { ok: false, message: null, mask },
   );
   const shown = state.mask;

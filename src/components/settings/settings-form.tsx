@@ -1,5 +1,6 @@
 "use client";
 
+import { guardAction } from "@/lib/guard-action";
 import { useActionState } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { saveSettingsAction, type SettingsState } from "@/app/actions/settings";
@@ -36,7 +37,7 @@ export function SettingsForm({
   columns?: 1 | 2 | 3;
 }) {
   const [state, action, pending] = useActionState(
-    saveSettingsAction.bind(null, group),
+    guardAction(saveSettingsAction.bind(null, group)),
     initial,
   );
   return (

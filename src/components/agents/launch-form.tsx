@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { guardAction } from "@/lib/guard-action";
 import { useActionState } from "react";
 import { LoaderCircle, Play } from "lucide-react";
 import { launchAgentAction, type ActionResult } from "@/app/actions/tasks";
@@ -40,7 +41,7 @@ export function LaunchForm({
   className?: string;
   compact?: boolean;
 }) {
-  const [state, action, pending] = useActionState<ActionResult | null, FormData>(launchAgentAction, null);
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(guardAction<ActionResult | null, FormData>(launchAgentAction), null);
   return (
     <form action={action} className={cn("space-y-2", className)} data-testid={`launch-${agentId}`}>
       <input type="hidden" name="agentId" value={agentId} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { guardAction } from "@/lib/guard-action";
 import { useActionState } from "react";
 import { LoaderCircle, Upload } from "lucide-react";
 import { importCsvAction } from "@/app/actions/imports";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function CsvImport({ kind, columns }: { kind: "products" | "suppliers"; columns: string }) {
-  const [state, action, pending] = useActionState<ActionResult | null, FormData>(importCsvAction, null);
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(guardAction<ActionResult | null, FormData>(importCsvAction), null);
   return (
     <form action={action} className="space-y-2" data-testid={`csv-import-${kind}`}>
       <input type="hidden" name="kind" value={kind} />

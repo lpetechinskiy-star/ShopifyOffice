@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/lib/guard-action";
 import { useMemo, useState, useTransition } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { calculateUnitEconomics, INPUT_LABELS, type UnitEconomicsInput } from "@/lib/finance/unit-economics";
@@ -93,7 +94,7 @@ export function ProfitCalculator({ defaults, products }: { defaults: UnitEconomi
             variant="secondary"
             disabled={pending}
             onClick={() =>
-              start(async () => setSaved(await saveCalculationAction({ productId: product?.id ?? null, title: product?.name ?? "ручной расчёт", input })))
+              start(async () => setSaved(await callAction(() => saveCalculationAction({ productId: product?.id ?? null, title: product?.name ?? "ручной расчёт", input }))))
             }
           >
             {pending ? <LoaderCircle className="animate-spin" /> : <Save />} Сохранить расчёт

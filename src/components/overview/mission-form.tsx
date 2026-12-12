@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { guardAction } from "@/lib/guard-action";
 import { useActionState, useState } from "react";
 import { ArrowRight, Link2, LoaderCircle, Sparkles } from "lucide-react";
 import { createMission, type MissionState } from "@/app/actions/missions";
@@ -32,7 +33,7 @@ const initial: MissionState = {
 };
 
 export function MissionForm({ className }: { className?: string }) {
-  const [state, action, pending] = useActionState(createMission, initial);
+  const [state, action, pending] = useActionState(guardAction(createMission), initial);
   const [goal, setGoal] = useState("");
   const [showUrls, setShowUrls] = useState(false);
 

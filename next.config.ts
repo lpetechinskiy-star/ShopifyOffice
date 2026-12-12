@@ -7,13 +7,17 @@ const nextConfig: NextConfig = {
     // CSV imports are limited to 1 MB in the action itself; leave headroom for multipart overhead.
     serverActions: {
       bodySizeLimit: "2mb",
-      // In GitHub Codespaces the browser is on <codespace>-3000.app.github.dev
-      // while the forwarder reports localhost; trust only this codespace's URL.
-      ...(process.env.CODESPACE_NAME && {
-        allowedOrigins: [
-          `${process.env.CODESPACE_NAME}-3000.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN ?? "app.github.dev"}`,
-        ],
-      }),
+      // Origins trusted when they differ from the forwarded host. In GitHub
+      // Codespaces the forwarder sends x-forwarded-host <codespace>-3000.app.github.dev
+      // while the browser's Origin can read localhost:3000 (and vice versa).
+      allowedOrigins: [
+        "localhost:3000",
+        "127.0.0.1:3000",
+        "*.app.github.dev",
+        ...(process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
+          ? [`*.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`]
+          : []),
+      ],
     },
   },
   // Native SQLite driver must stay a runtime dependency, not bundled.
