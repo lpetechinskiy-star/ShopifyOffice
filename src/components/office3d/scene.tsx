@@ -23,13 +23,18 @@ import {
 } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import { Grade } from "@/components/office3d/grade";
-import { AGENTS, getAgentDefinition } from "@/lib/agents/registry";
+import {
+  AGENTS,
+  getAgentDefinition,
+  type AgentId,
+} from "@/lib/agents/registry";
 import type { AgentActivity } from "@/lib/domain/agent-status";
 import { useStore } from "@/lib/store";
 import {
   CAMERA,
   STATIONS,
   focusFraming,
+  zoomFraming,
   type StationLayout,
 } from "@/components/office3d/layout";
 import { onTextureLoaded } from "@/components/office3d/pbr";
@@ -235,7 +240,14 @@ function CameraRig({
     lastW: 0,
     lastH: 0,
     lastKey: "",
+    lastZoom: null as AgentId | null,
+    fastUntil: 0,
   });
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    ctl.setWake(invalidate);
+    return () => ctl.setWake(null);
+  }, [ctl, invalidate]);
 
   useFrame((frame, rawDt) => {
     const r = rig.current;
@@ -246,6 +258,11 @@ function CameraRig({
     } else if (ctl.focus) {
       const s = STATIONS.find((x) => x.id === ctl.focus)!;
       const f = focusFraming(s);
+      r.wantPos.set(...f.position);
+      r.wantTgt.set(...f.target);
+    } else if (ctl.zoom) {
+      const s = STATIONS.find((x) => x.id === ctl.zoom)!;
+      const f = zoomFraming(s);
       r.wantPos.set(...f.position);
       r.wantTgt.set(...f.target);
     } else {
@@ -278,7 +295,19 @@ function CameraRig({
       }
     }
 
-    const k = reduced ? 1000 : ctl.focus ? 3.4 : 2.2;
+    // moving in on a desk or back out to everyone takes ~0.8 s (95% of the
+    // way); the hover lean is gentler
+    if (ctl.zoom !== r.lastZoom) {
+      r.lastZoom = ctl.zoom;
+      r.fastUntil = frame.clock.elapsedTime + 1.2;
+    }
+    const k = reduced
+      ? 1000
+      : ctl.focus
+        ? 3.4
+        : frame.clock.elapsedTime < r.fastUntil
+          ? 3.8
+          : 2.2;
     r.pos.x = THREE.MathUtils.damp(r.pos.x, r.wantPos.x, k, dt);
     r.pos.y = THREE.MathUtils.damp(r.pos.y, r.wantPos.y, k, dt);
     r.pos.z = THREE.MathUtils.damp(r.pos.z, r.wantPos.z, k, dt);
@@ -445,14 +474,22 @@ const opaqueOnly = (
 };
 
 /**
- * Post-processing. On the high tier (and while the GPU keeps up) the scene is
- * drawn with 4× MSAA, which also smooths the people's hair (alpha to
- * coverage), and gets a faint film grain; SMAA cleans the edges that are
- * left on every tier.
+ * Post-processing. On the high tier the scene is drawn with MSAA (2×, or 4×
+ * once the GPU has shown it holds 60 fps), which also smooths the people's
+ * hair (alpha to coverage); the full setting adds a faint film grain. SMAA
+ * cleans the edges that are left on every tier.
  */
-function Effects({ ao, fine }: { ao: boolean; fine: boolean }) {
+function Effects({
+  ao,
+  samples,
+  grain,
+}: {
+  ao: boolean;
+  samples: number;
+  grain: boolean;
+}) {
   return (
-    <EffectComposer multisampling={fine ? 4 : 0} enableNormalPass={false}>
+    <EffectComposer multisampling={samples} enableNormalPass={false}>
       <N8AO
         ref={opaqueOnly}
         enabled={ao}
@@ -476,7 +513,7 @@ function Effects({ ao, fine }: { ao: boolean; fine: boolean }) {
       <Vignette offset={0.32} darkness={0.38} />
       <Noise
         premultiply={false}
-        blendFunction={fine ? BlendFunction.OVERLAY : BlendFunction.SKIP}
+        blendFunction={grain ? BlendFunction.OVERLAY : BlendFunction.SKIP}
         opacity={0.035}
       />
       <SMAA />
@@ -515,6 +552,9 @@ export interface OfficeCanvasProps {
   children?: ReactNode;
 }
 
+/** The high tier's starting pixel ratio, before the GPU has proved itself. */
+const MID_DPR = 1.5;
+
 const OfficeCanvas = memo(function OfficeCanvas({
   store,
   ctl,
@@ -526,40 +566,48 @@ const OfficeCanvas = memo(function OfficeCanvas({
   onPeople,
   children,
 }: OfficeCanvasProps) {
-  // Adapting to the GPU, one step at a time: first the extras of the high
-  // tier (MSAA, film grain: level 1), then the pixel ratio in quarter steps
-  // down to its floor, then the ambient occlusion (2), then the floor's
-  // mirror (3); back up in the reverse order when there is headroom. The
-  // pixel ratio starts at the screen's own (up to 2 on Retina).
+  // Adapting to the GPU, one step at a time. The high tier starts at its
+  // middle setting (level 0: pixel ratio 1.5, 2× MSAA, no grain) and earns
+  // the full one (level -1: the screen's own pixel ratio up to 2, 4× MSAA,
+  // film grain) only once the frame rate has held 60 fps. Going down: MSAA
+  // off (1), the pixel ratio in quarter steps to its floor, the ambient
+  // occlusion (2), the floor's mirror (3); back up in the reverse order.
   const [lo, hi] = quality.dpr;
-  const [tune, setTune] = useState({ dpr: hi, level: 0 });
+  const mid = Math.min(hi, MID_DPR);
+  const canFull = quality.tier === "high" && hi > mid;
+  const [tune, setTune] = useState({ dpr: mid, level: 0 });
   const decline = useCallback(
     () =>
       setTune((t) =>
-        t.level < 1
-          ? { ...t, level: 1 }
-          : t.dpr > lo
-            ? { ...t, dpr: Math.max(lo, t.dpr - 0.25) }
-            : t.level < 3
-              ? { ...t, level: t.level + 1 }
-              : t,
+        t.level < 0
+          ? { dpr: mid, level: 0 }
+          : t.level < 1
+            ? { ...t, level: 1 }
+            : t.dpr > lo
+              ? { ...t, dpr: Math.max(lo, t.dpr - 0.25) }
+              : t.level < 3
+                ? { ...t, level: t.level + 1 }
+                : t,
       ),
-    [lo],
+    [lo, mid],
   );
   const incline = useCallback(
     () =>
       setTune((t) =>
         t.level > 1
           ? { ...t, level: t.level - 1 }
-          : t.dpr < hi
-            ? { ...t, dpr: Math.min(hi, t.dpr + 0.25) }
+          : t.dpr < mid
+            ? { ...t, dpr: Math.min(mid, t.dpr + 0.25) }
             : t.level > 0
               ? { ...t, level: 0 }
-              : t,
+              : t.level === 0 && canFull
+                ? { dpr: hi, level: -1 }
+                : t,
       ),
-    [hi],
+    [mid, hi, canFull],
   );
-  const fine = quality.tier === "high" && tune.level < 1;
+  const high = quality.tier === "high";
+  const samples = high ? (tune.level < 0 ? 4 : tune.level < 1 ? 2 : 0) : 0;
   const fps = reduced ? 6 : quality.fps;
   const bounds = useCallback(
     () => [fps * 0.83, fps * 0.97] as [number, number],
@@ -670,7 +718,13 @@ const OfficeCanvas = memo(function OfficeCanvas({
         )}
         <HoverLight ctl={ctl} />
         <SunBeam dust={!reduced && quality.tier !== "low"} />
-        {quality.effects && <Effects ao={tune.level < 2} fine={fine} />}
+        {quality.effects && (
+          <Effects
+            ao={tune.level < 2}
+            samples={samples}
+            grain={tune.level < 0}
+          />
+        )}
       </Suspense>
       {children}
     </Canvas>

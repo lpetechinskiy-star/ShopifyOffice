@@ -177,9 +177,14 @@ export function AgentSheet({
   const stats = loaded?.state === "ok" ? loaded.stats : null;
 
   return (
-    <Sheet open={!!agent} onOpenChange={(o) => !o && onClose()}>
+    // not modal: the office stays usable beside it (the zoomed camera, the
+    // «Все сотрудники» button, the other agents); the stage closes it on a
+    // click into empty space, Esc and the close button close it too
+    <Sheet open={!!agent} onOpenChange={(o) => !o && onClose()} modal={false}>
       <SheetContent
         side="right"
+        overlay={false}
+        onInteractOutside={(e) => e.preventDefault()}
         className="w-[min(380px,92vw)] gap-0 overflow-y-auto bg-[#141311] p-0"
         data-testid="agent-sheet"
         aria-describedby={undefined}

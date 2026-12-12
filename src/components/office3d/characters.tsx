@@ -164,8 +164,45 @@ function clipsOf(anims: THREE.AnimationClip[]) {
 
 /** Avatar origin in chair space: the clips' hips land on the seat. */
 const AVATAR_OFFSET = new THREE.Vector3(0, -0.07, -0.02);
-/** The mug on the desk, in chair space. */
-const MUG_REST = new THREE.Vector3(-0.4, DESK.height, 0.42);
+/**
+ * The mug on the desk, in chair space: right of the laptop, near the edge,
+ * where the right hand reaches it from the chair (checked for both
+ * skeletons: within 86% of the arm's length).
+ */
+const MUG_REST = new THREE.Vector3(-0.26, DESK.height, 0.25);
+/**
+ * How the right hand holds the mug, in the hand bone's space (Rocketbox:
+ * +x runs along the fingers, +y out of the palm, +z towards the thumb):
+ * upright along the thumb side, its body against the palm, the handle
+ * towards the fingertips.
+ */
+const GRIP_POS = new THREE.Vector3(0.06, 0.055, -0.045);
+const GRIP_Q = new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(0, 0, 1),
+    new THREE.Vector3(0, -1, 0),
+  ),
+);
+/**
+ * The drinking clip, in its own seconds: where the action starts (the hand
+ * still low), when the hand lifts, when it is back down and where the
+ * action ends. Measured from the clips for both sets.
+ */
+const DRINK = {
+  f: { start: 0.6, lift: 1.5, down: 9.1, end: 9.9 },
+  m: { start: 1.8, lift: 2.7, down: 10.6, end: 11.4 },
+} as const;
+const NO_TURN = new THREE.Quaternion();
+const ONE = new THREE.Vector3(1, 1, 1);
+const mugW = new THREE.Vector3();
+const clipW = new THREE.Vector3();
+const mugS = new THREE.Vector3();
+const mugQ = new THREE.Quaternion();
+const mugM = new THREE.Matrix4();
+const mugOff = new THREE.Matrix4();
+const toRoot = new THREE.Matrix4();
+const ramp = THREE.MathUtils.smoothstep;
 /**
  * Where the wrists rest while typing, in chair space: just above the
  * laptop's deck, a hand's length (13 cm) short of the middle of its keyboard (the
@@ -182,7 +219,6 @@ const KEYS_HALF = 0.095;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 const tmpV = new THREE.Vector3();
-const tmpV2 = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 const right = new THREE.Vector3();
 const yawQ = new THREE.Quaternion();
@@ -463,21 +499,40 @@ function Avatar({
     gazeYaw: 0,
     gazePitch: 0,
     swivel: 0,
-    hold: 0,
+    /** The mug: in the right hand, and how far into its grab or release. */
+    mugHeld: false,
+    mugT: 1,
+    grabPos: new THREE.Vector3(),
+    grabQ: new THREE.Quaternion(),
+    relPos: MUG_REST.clone(),
+    relQ: new THREE.Quaternion(),
     /** 0..1: how far the hands have gone to the keyboard. */
     keys: 0,
     tempo: 0.9 + rng(seed * 7)() * 0.2,
   });
 
+  const drink = DRINK[person.female ? "f" : "m"];
+  /** Put the mug down: it eases from where it is back onto its spot. */
+  const release = () => {
+    const s = state.current;
+    const m = mugRef.current;
+    s.mugHeld = false;
+    s.mugT = 0;
+    if (m) {
+      s.relPos.copy(m.position);
+      s.relQ.copy(m.quaternion);
+    }
+  };
+
   /** Fade the upper body into a clip, each agent at its own tempo. */
-  const play = (clip: ClipName, set?: "m", fade = FADE) => {
+  const play = (clip: ClipName, set?: "m", fade = FADE, at?: number) => {
     const s = state.current;
     const next = anim.action(clip, set);
     anim.legs.play();
     if (s.current === next && next.isRunning()) return;
     next.reset();
     next.timeScale = s.tempo;
-    next.time = s.random() * next.getClip().duration;
+    next.time = at ?? s.random() * next.getClip().duration;
     next.setEffectiveWeight(1);
     next.play();
     if (s.current) s.current.crossFadeTo(next, fade, false);
@@ -521,7 +576,6 @@ function Avatar({
     let swivelGoal = 0;
     let gazeYaw = 0;
     let gazePitch = pose === "working" ? 0.5 : pose === "error" ? 0.25 : 0.05;
-    let holdGoal = 0;
     if (pose === "idle" && !reducedMotion) {
       if (!s.action && t > s.nextAction) {
         const options = IDLE_ACTIONS.filter(
@@ -529,10 +583,20 @@ function Avatar({
         );
         s.action = options[Math.floor(s.random() * options.length)];
         s.actionStart = t;
-        play(ACTION_CLIP[s.action]);
+        // the drink always starts from the top, with the hand still low
+        play(
+          ACTION_CLIP[s.action],
+          undefined,
+          FADE,
+          s.action === "coffee" ? drink.start : undefined,
+        );
       }
       if (s.action) {
-        const u = (t - s.actionStart) / ACTION_SECONDS[s.action];
+        // the drink follows its clip's own clock (the mug goes with it)
+        const u =
+          s.action === "coffee" && s.current
+            ? (s.current.time - drink.start) / (drink.end - drink.start)
+            : (t - s.actionStart) / ACTION_SECONDS[s.action];
         const ease = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI);
         if (u >= 1) {
           s.lastAction = s.action;
@@ -551,7 +615,6 @@ function Avatar({
           swivelGoal = 0.35 * neighbour * ease;
           gazeYaw = 0.45 * neighbour * ease;
         } else if (s.action === "coffee") {
-          holdGoal = u > 0.08 && u < 0.92 ? 1 : 0;
           gazePitch = 0;
         } else if (s.action === "stretch") {
           gazePitch = -0.15 * ease;
@@ -568,7 +631,6 @@ function Avatar({
     s.swivel += (swivelGoal - s.swivel) * k;
     s.gazeYaw += (gazeYaw - s.gazeYaw) * k;
     s.gazePitch += (gazePitch - s.gazePitch) * k;
-    s.hold += (holdGoal - s.hold) * (reducedMotion ? 1 : 1 - Math.exp(-dt * 5));
     onSwivel?.(s.swivel);
 
     // three only writes a bone when its clip value changes, so undo last
@@ -635,14 +697,66 @@ function Avatar({
       });
     }
 
-    // the mug: on the desk, or in the right hand while drinking
+    // the mug: the right hand reaches it on the desk, takes it, the clip
+    // lifts it to the mouth, and the hand sets it back on the same spot
     const m = mugRef.current;
     if (m) {
-      bones.handR.getWorldPosition(tmpV);
-      r.worldToLocal(tmpV);
-      tmpV.y -= 0.05;
-      tmpV2.copy(MUG_REST).lerp(tmpV, s.hold);
-      m.position.copy(tmpV2);
+      const armR = bones.arms[1];
+      if (s.action === "coffee" && s.current) {
+        const d = drink;
+        const tau = s.current.time;
+        // 0: the hand at the mug's spot on the desk, 1: wherever the clip
+        // has it (low by the chair, or at the mouth)
+        const k =
+          tau < d.start + 0.5
+            ? 1 - ramp(tau, d.start, d.start + 0.5)
+            : tau < d.lift
+              ? 0
+              : tau < d.down - 0.8
+                ? ramp(tau, d.lift, d.lift + 0.8)
+                : tau < d.down + 0.1
+                  ? 1 - ramp(tau, d.down - 0.8, d.down)
+                  : ramp(tau, d.down + 0.1, d.end);
+        if (!s.mugHeld && tau >= d.start + 0.5 && tau < d.down) {
+          // take it as it stands, then settle it into the grip
+          s.mugHeld = true;
+          s.mugT = 0;
+          mugM
+            .multiplyMatrices(
+              r.matrixWorld,
+              mugOff.compose(m.position, m.quaternion, ONE),
+            )
+            .premultiply(toRoot.copy(armR.hand.matrixWorld).invert());
+          mugM.decompose(s.grabPos, s.grabQ, mugS);
+        } else if (s.mugHeld && tau >= d.down) release();
+        armR.hand.getWorldPosition(clipW);
+        // two passes: the reach turns the hand, which moves the grip
+        for (let i = 0; i < 2; i++) {
+          armR.hand.getWorldQuaternion(mugQ);
+          r.localToWorld(mugW.copy(MUG_REST));
+          mugW.sub(tmpV.copy(GRIP_POS).applyQuaternion(mugQ));
+          const floor = mugW.y;
+          mugW.lerp(clipW, k);
+          // a held mug never dips into the desk on its way up or down
+          if (s.mugHeld) mugW.y = Math.max(mugW.y, floor);
+          if (k > 0.999 && mugW.distanceToSquared(clipW) < 1e-8) break;
+          reach(armR, mugW, 1);
+        }
+      } else if (s.mugHeld) release();
+      s.mugT = Math.min(1, s.mugT + (reducedMotion ? 1 : dt / 0.35));
+      const e = ramp(s.mugT, 0, 1);
+      if (s.mugHeld) {
+        tmpV.lerpVectors(s.grabPos, GRIP_POS, e);
+        mugQ.slerpQuaternions(s.grabQ, GRIP_Q, e);
+        toRoot.copy(r.matrixWorld).invert();
+        mugM
+          .multiplyMatrices(toRoot, armR.hand.matrixWorld)
+          .multiply(mugOff.compose(tmpV, mugQ, ONE));
+        mugM.decompose(m.position, m.quaternion, mugS);
+      } else {
+        m.position.lerpVectors(s.relPos, MUG_REST, e);
+        m.quaternion.slerpQuaternions(s.relQ, NO_TURN, e);
+      }
     }
   });
 

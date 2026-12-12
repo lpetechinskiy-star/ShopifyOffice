@@ -14,6 +14,9 @@ export type OfficeStore = Store<OfficeSnapshot | null>;
 export class OfficeController {
   hovered: AgentId | null = null;
   focus: AgentId | null = null;
+  /** A closer look at one desk while its panel is open (no navigation). */
+  zoom: AgentId | null = null;
+  private wakeFn: (() => void) | null = null;
   /** Start the camera at this agent's framing and ease home (return transition). */
   private returnFrom: AgentId | null = null;
   private arrive: (() => void) | null = null;
@@ -21,6 +24,19 @@ export class OfficeController {
 
   hover(id: AgentId | null) {
     this.hovered = id;
+    this.wakeFn?.();
+  }
+
+  /** Move in on one desk, or back out to everyone (null). */
+  zoomTo(id: AgentId | null) {
+    this.zoom = id;
+    this.hovered = null;
+    this.wakeFn?.();
+  }
+
+  /** The scene's redraw, so a camera move is drawn even on still frames. */
+  setWake(fn: (() => void) | null) {
+    this.wakeFn = fn;
   }
 
   /** Dolly towards an agent; `onArrive` fires once the camera has settled. */
@@ -28,6 +44,7 @@ export class OfficeController {
     this.hovered = null;
     this.focus = id;
     this.arrive = onArrive;
+    this.wakeFn?.();
   }
 
   arrived() {
@@ -76,13 +93,14 @@ export interface SceneQuality {
 export const QUALITY: Record<QualityTier, SceneQuality> = {
   high: {
     tier: "high",
-    // the screen's own pixel ratio (the canvas clamps to devicePixelRatio),
-    // 2 on a Retina display; lowered only when the frame rate drops
+    // the ceiling: the screen's own pixel ratio (the canvas clamps to
+    // devicePixelRatio), 2 on a Retina display. The scene starts at 1.5 and
+    // goes up only once it has held 60 fps (OfficeCanvas)
     dpr: [1, 2],
     effects: true,
     shadows: true,
     reflections: true,
-    // smooth motion on a capable GPU; PerformanceMonitor lowers dpr first
+    // smooth motion on a capable GPU; PerformanceMonitor adapts the rest
     fps: 60,
   },
   balanced: {

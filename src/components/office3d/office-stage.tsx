@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { getAgentDefinition, type AgentId } from "@/lib/agents/registry";
 import { AGENT_ACTIVITY_LABEL } from "@/lib/domain/agent-status";
 import type { AgentOverview } from "@/lib/data/types";
@@ -522,16 +522,37 @@ export const OfficeStage = memo(function OfficeStage({
     [ctl, router],
   );
 
+  /** Back to everyone: the panel closes and the camera eases out (~0.8 s). */
+  const closePanel = useCallback(() => {
+    setSelected(null);
+    ctl.zoomTo(null);
+  }, [ctl]);
+
   const openAgent = useCallback(
     (id: AgentId) => {
+      // the same agent again: back to the whole office
+      if (selected === id) return closePanel();
       setHovered(null);
-      // the camera leans towards the chosen desk while its panel is open
-      ctl.hover(id);
+      // the camera moves in on the chosen desk while its panel is open
+      ctl.zoomTo(id);
       setSelected(id);
       router.prefetch(`/agents/${id}`);
     },
-    [ctl, router],
+    [ctl, router, selected, closePanel],
   );
+
+  // Esc while zoomed in returns to everyone (and not home: the immersive
+  // page skips a handled Escape); in the overview it goes home as before
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      closePanel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [selected, closePanel]);
 
   /** A click on an agent opens the side panel; modified clicks keep the link. */
   const select = useCallback(
@@ -543,11 +564,6 @@ export const OfficeStage = memo(function OfficeStage({
     [openAgent],
   );
   const onReady = useCallback(() => setReady(true), []);
-
-  const closePanel = () => {
-    setSelected(null);
-    ctl.hover(null);
-  };
 
   /** «Открыть профиль»: fly to the desk, then open the agent's page. */
   const open = (e: MouseEvent<HTMLAnchorElement>, id: AgentId) => {
@@ -574,7 +590,10 @@ export const OfficeStage = memo(function OfficeStage({
   // must never show through the canvas
   const posterGone =
     showCanvas && ready
-      ? { visibility: "hidden" as const, transition: `visibility 0s ${FADE_IN}s` }
+      ? {
+          visibility: "hidden" as const,
+          transition: `visibility 0s ${FADE_IN}s`,
+        }
       : undefined;
 
   return (
@@ -593,6 +612,14 @@ export const OfficeStage = memo(function OfficeStage({
     >
       <div
         ref={stage}
+        // a click on the empty office (not on a person, plate or control)
+        // while zoomed in goes back to everyone
+        onClick={(e) => {
+          if (!selected) return;
+          if ((e.target as HTMLElement).closest("a, button, [role=dialog]"))
+            return;
+          closePanel();
+        }}
         className={cn(
           fullscreen ? "absolute inset-0" : "relative w-full",
           !wide && "hidden",
@@ -759,6 +786,31 @@ export const OfficeStage = memo(function OfficeStage({
       )}
 
       {overlay?.({ agents, selected, open: openAgent })}
+
+      {/* back to the whole office, under «На главную» while zoomed in */}
+      <AnimatePresence>
+        {selected && !focusing && (
+          <motion.button
+            key="all"
+            type="button"
+            onClick={closePanel}
+            initial={reduced ? false : { opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: duration.fast, ease: ease.out }}
+            data-testid="office-all"
+            className={cn(
+              "glass absolute z-50 inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] text-foreground/90 transition-colors hover:bg-white/[0.08] hover:text-foreground",
+              fullscreen
+                ? "top-[60px] left-3 sm:top-[68px] sm:left-4"
+                : "top-3 left-3",
+            )}
+          >
+            <ArrowLeft className="size-4" />
+            Все сотрудники
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       <AgentSheet
         agent={selectedAgent}

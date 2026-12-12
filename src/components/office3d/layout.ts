@@ -69,6 +69,36 @@ export const CAMERA = {
  * Camera framing used when an agent is focused (click dolly and return).
  * Back-row desks are framed from above the front row so nobody blocks them.
  */
+/**
+ * A closer look at one desk while its side panel is open: a quarter of the
+ * way back from the profile framing towards the home view, and moved to the
+ * right so the person sits left of centre, clear of the panel.
+ */
+export function zoomFraming(s: StationLayout) {
+  const f = focusFraming(s);
+  const back = 0.25;
+  const position = f.position.map(
+    (v, i) => v + (CAMERA.position[i] - v) * back,
+  ) as [number, number, number];
+  const target = f.target.map((v, i) => v + (CAMERA.target[i] - v) * back) as [
+    number,
+    number,
+    number,
+  ];
+  // the camera's right: (target − position) × up, flattened
+  const dx = target[0] - position[0];
+  const dz = target[2] - position[2];
+  const len = Math.hypot(dx, dz) || 1;
+  const rx = -dz / len;
+  const rz = dx / len;
+  const shift = 0.32;
+  position[0] += rx * shift;
+  position[2] += rz * shift;
+  target[0] += rx * shift;
+  target[2] += rz * shift;
+  return { position, target };
+}
+
 export function focusFraming(s: StationLayout) {
   const back = s.row === "back";
   return {
