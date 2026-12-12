@@ -171,7 +171,7 @@ export async function executeTask(
       );
     }
     if (err instanceof TaskError)
-      return failTask(task.id, err.message, err.retryable, err.hint);
+      return failTask(task.id, err.message, err.retryable, err.hint, err.detail);
     if (isAbortError(err))
       return failTask(task.id, "Операция прервана по таймауту", true);
     // Unexpected programming/data error: do not retry blindly.

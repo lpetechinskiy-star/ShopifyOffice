@@ -30,7 +30,7 @@ const Candidate = z.object({
   demand: z.object({ level: LevelSchema, basis: BasisSchema, refs: z.array(z.string()).max(6) }),
 });
 
-const Output = z.object({
+export const Output = z.object({
   candidates: z.array(Candidate).min(0).max(8),
   dataGaps: z.array(z.string().max(300)).max(6),
 });

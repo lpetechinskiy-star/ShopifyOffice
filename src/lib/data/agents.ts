@@ -7,6 +7,7 @@ import { FINISHED_TASK_STATUSES } from "@/lib/domain/task";
 import { toTaskSummary } from "@/lib/data/mappers";
 import { ensureAgentsSeeded } from "@/lib/agents/seed";
 import type { AgentDetail, AgentOverview, AgentStats } from "@/lib/data/types";
+import { splitError } from "@/lib/error-text";
 
 export { ensureAgentsSeeded };
 
@@ -136,7 +137,7 @@ export async function getAgentDetail(id: AgentId): Promise<AgentDetail> {
   const errors = [
     ...failedTasks.map((t) => ({
       id: `task-${t.id}`,
-      message: t.error ?? "Задача завершилась с ошибкой без описания",
+      message: t.error ? splitError(t.error).summary : "Задача завершилась с ошибкой без описания",
       at: t.updatedAt.toISOString(),
       taskId: t.id,
       taskTitle: t.title,

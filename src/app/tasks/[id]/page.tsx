@@ -17,6 +17,8 @@ import { ApprovalStatusBadge } from "@/components/approvals/approval-status";
 import { WorkflowReport } from "@/components/tasks/workflow-report";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { ErrorText } from "@/components/common/error-text";
+import { splitError } from "@/lib/error-text";
 
 export const metadata: Metadata = { title: "Задача" };
 
@@ -85,7 +87,7 @@ async function TaskContent({ params }: { params: PageProps<"/tasks/[id]">["param
             {t.error && (
               <div className="mt-3 rounded-lg border border-status-error/30 bg-status-error/8 p-3 text-[13px]" data-testid="task-error">
                 <div className="font-medium text-status-error">Ошибка</div>
-                <p className="mt-0.5">{t.error}</p>
+                <ErrorText text={t.error} />
               </div>
             )}
           </Section>
@@ -108,7 +110,7 @@ async function TaskContent({ params }: { params: PageProps<"/tasks/[id]">["param
                             </>
                           )}
                           {c.currentStep && !isFinished(c.status) ? ` · ${c.currentStep}` : ""}
-                          {c.error ? ` · ${c.error}` : ""}
+                          {c.error ? ` · ${splitError(c.error).summary}` : ""}
                         </div>
                       </div>
                       <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{c.progress}%</span>

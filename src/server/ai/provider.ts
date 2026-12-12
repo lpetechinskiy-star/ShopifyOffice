@@ -4,6 +4,7 @@ import { TaskError } from "@/server/errors";
 import { chat, listModels, type ChatMessage } from "@/server/ai/ollama";
 import type * as GeminiModule from "@/server/ai/gemini";
 import { getGeminiKey } from "@/server/ai/secrets";
+import { describeJsonShape } from "@/server/ai/json-shape";
 
 /** The SDK loads only when Gemini is actually called. */
 async function geminiGenerate(
@@ -250,17 +251,19 @@ export class GeminiProvider implements LlmProvider {
     req: StructuredRequest<T>,
   ): Promise<StructuredResult<T>> {
     const cfg = await this.config();
-    const jsonSchema = toJsonSchema(req.schema);
+    // No responseSchema: Gemini refuses large schemas («too many states»).
+    // JSON mode + the format in the prompt; Zod checks the reply locally.
+    const shape = describeJsonShape(toJsonSchema(req.schema));
     return structured(req, async (messages) => {
       const [system, ...rest] = messages;
       const res = await geminiGenerate({
         model: cfg.model,
-        system: system.content,
+        system: `${system.content}\n\n${geminiFormatNote(shape)}`,
         messages: rest.map((m) => ({
           role: m.role === "assistant" ? "assistant" : "user",
           content: m.content,
         })),
-        jsonSchema,
+        json: true,
         temperature: req.temperature ?? cfg.temperature,
         timeoutMs: cfg.timeoutMs,
         signal: req.signal,
@@ -272,6 +275,15 @@ export class GeminiProvider implements LlmProvider {
       };
     });
   }
+}
+
+/** The format section of the system prompt for Gemini's JSON mode. */
+export function geminiFormatNote(shape: string): string {
+  return [
+    "Формат ответа — один JSON-объект такой структуры (TypeScript-нотация):",
+    shape,
+    "Поле с «?» можно не указывать; null — если значение неизвестно. Строки в кавычках через | — допустимые значения. Не добавляй других полей и текста вне JSON.",
+  ].join("\n");
 }
 
 export interface ResolvedLlm {

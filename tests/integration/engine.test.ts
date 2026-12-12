@@ -95,6 +95,34 @@ describe("agent engine", () => {
     expect(await exportRows("products")).toHaveLength(products.length);
   });
 
+  it("шаг упал → отчёт не «Готово», а называет упавший шаг и причину", async () => {
+    const wf = await m.createWorkflowFromGoal({ goal: "Найди evergreen товары для дома для рынка США", intent: "product_research" });
+    await m.saveSettings("ai", { model: "llama-not-installed" });
+    const outcomes = await drain();
+    expect(outcomes[0]).toBe("product-hunter.research:failed");
+    const steps = await m.db.task.findMany({ where: { parentId: wf.workflowId } });
+    const report = steps.find((s) => s.kind === "orchestrator.report")!;
+    expect(report.status).not.toBe("completed");
+    expect(report.status).toBe("cancelled");
+    expect(report.error).toMatch(/^Не удалось: «Поиск товаров.*» завершился с ошибкой \(Выбранная модель/);
+    expect(steps.filter((s) => s.kind !== "product-hunter.research" && s.kind !== "orchestrator.report").every((s) => s.status === "cancelled")).toBe(true);
+    expect((await m.db.task.findUniqueOrThrow({ where: { id: wf.workflowId } })).status).toBe("failed");
+  });
+
+  it("a partial report is saved but the step ends «failed» and says what failed", async () => {
+    const parent = await m.queue.enqueueTask({ title: "wf", kind: "orchestrator.workflow", description: "цель" });
+    const ok = await m.queue.enqueueTask({ title: "Анализ рынка", kind: "market-analyst.analyze", agentId: "market-analyst", parentId: parent.id });
+    const bad = await m.queue.enqueueTask({ title: "Поиск поставщиков", kind: "supplier-manager.find", agentId: "supplier-manager", parentId: parent.id });
+    await m.db.task.update({ where: { id: ok.id }, data: { status: "completed" } });
+    await m.db.task.update({ where: { id: bad.id }, data: { status: "failed", error: "Нет связи с Gemini\n\nПодробнее:\nfetch failed" } });
+    await m.queue.enqueueTask({ title: "Итоговый отчёт", kind: "orchestrator.report", parentId: parent.id, dependsOn: [ok.id, bad.id] });
+    const outcomes = await drain(3);
+    expect(outcomes).toEqual(["orchestrator.report:failed"]);
+    const report = await m.db.task.findFirstOrThrow({ where: { kind: "orchestrator.report" } });
+    expect(report.error).toMatch(/^Отчёт неполный\. Не удалось: «Поиск поставщиков» завершился с ошибкой \(Нет связи с Gemini\)/);
+    expect(await m.db.report.count({ where: { kind: "workflow" } })).toBe(1);
+  });
+
   it("fails without retrying when the selected model is not installed", async () => {
     await m.saveSettings("ai", { model: "llama-not-installed" });
     const t = await m.queue.enqueueTask({ title: "research", kind: "product-hunter.research", agentId: "product-hunter", input: { query: "desk lamp", urls: [], maxCandidates: 1 } });

@@ -75,6 +75,8 @@ export type GeminiErrorKind =
   | "model"
   | "server"
   | "network"
+  | "schema"
+  | "bad_request"
   | "other";
 
 export function classifyGeminiError(
@@ -105,7 +107,10 @@ export function classifyGeminiError(
     )
   )
     return "model";
+  if (/too many states|schema|response_schema|responsejsonschema/.test(m))
+    return "schema";
   if (status !== null && status >= 500) return "server";
+  if (status === 400) return "bad_request";
   if (status === null) return "network";
   return "other";
 }
@@ -149,19 +154,26 @@ const MESSAGES: Record<
     hint: "Проверьте интернет-соединение.",
     retryable: true,
   },
+  schema: {
+    message: "Gemini не принял формат ответа: схема слишком сложная",
+    hint: "Это ошибка приложения, а не ваших данных; полный текст — в «Подробнее».",
+    retryable: false,
+  },
+  bad_request: {
+    message: "Gemini отклонил запрос (ошибка 400)",
+    retryable: false,
+  },
   other: { message: "Gemini вернул ошибку", retryable: false },
 };
 
 function toTaskError(kind: GeminiErrorKind, detail: string): TaskError {
   const m = MESSAGES[kind];
-  const message =
-    kind === "other" || kind === "model"
-      ? `${m.message}: ${detail.slice(0, 200)}`
-      : m.message;
-  return new TaskError(message, {
+  // short Russian text up front; the provider's own text behind «Подробнее»
+  return new TaskError(m.message, {
     retryable: m.retryable,
     hint: m.hint,
     code: `GEMINI_${kind.toUpperCase()}`,
+    detail: detail.slice(0, 4000),
   });
 }
 
@@ -200,8 +212,12 @@ export interface GeminiRequest {
   model: string;
   system: string;
   messages: GeminiMessage[];
-  /** JSON Schema: the reply is JSON that follows it */
-  jsonSchema?: Record<string, unknown>;
+  /**
+   * JSON mode: responseMimeType application/json only. The format is
+   * described in the prompt and checked locally; a responseSchema is not
+   * sent because Gemini refuses large ones («too many states»).
+   */
+  json?: boolean;
   temperature?: number;
   timeoutMs: number;
   signal?: AbortSignal;
@@ -253,12 +269,7 @@ export async function geminiGenerate(
             systemInstruction: req.system,
             temperature: req.temperature,
             thinkingConfig: thinkingFor(req.model),
-            ...(req.jsonSchema
-              ? {
-                  responseMimeType: "application/json",
-                  responseJsonSchema: req.jsonSchema,
-                }
-              : {}),
+            ...(req.json ? { responseMimeType: "application/json" } : {}),
             abortSignal: AbortSignal.any([
               AbortSignal.timeout(req.timeoutMs),
               ...(req.signal ? [req.signal] : []),

@@ -8,6 +8,7 @@ import { toTaskSummary } from "@/lib/data/mappers";
 import type { OfficeSnapshot, WallScreenData } from "@/lib/data/types";
 import type { SystemHealth } from "@/lib/domain/health";
 import { getSystemHealth, workerLimitUntil } from "@/lib/system/health";
+import { splitError } from "@/lib/error-text";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TREND_BUCKETS = 12;
@@ -147,7 +148,7 @@ export async function getOfficeSnapshot(): Promise<OfficeSnapshot> {
   const errors = [
     ...failedTasks.map((t) => ({
       id: `task-${t.id}`,
-      message: `${t.title}: ${t.error ?? "ошибка без описания"}`,
+      message: `${t.title}: ${t.error ? splitError(t.error).summary : "ошибка без описания"}`,
       at: t.updatedAt.toISOString(),
       source: agentName(t.agentId) ?? "Координатор",
     })),

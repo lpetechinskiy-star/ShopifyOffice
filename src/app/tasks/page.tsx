@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { splitError } from "@/lib/error-text";
 
 export const metadata: Metadata = { title: "Задачи и отчёты" };
 
@@ -86,7 +87,7 @@ async function TaskTable({ searchParams }: { searchParams: PageProps<"/tasks">["
                     <Link href={`/tasks/${t.id}`} className="block truncate font-medium hover:underline">
                       {t.title}
                     </Link>
-                    {t.error && <div className="truncate text-[12px] text-status-error">{t.error}</div>}
+                    {t.error && <div className="truncate text-[12px] text-status-error">{splitError(t.error).summary}</div>}
                   </td>
                   <td className="px-3 py-2.5 text-muted-foreground">
                     {TASK_KIND_LABEL[t.kind] ?? t.kind}

@@ -5,6 +5,7 @@ import type { AgentId } from "@/lib/agents/registry";
 import { isFinished } from "@/lib/domain/task";
 import { taskLog } from "@/server/logging";
 import { ensureAgentsSeeded } from "@/lib/agents/seed";
+import { joinError, splitError } from "@/lib/error-text";
 
 /**
  * SQLite-backed task queue.
@@ -13,8 +14,9 @@ import { ensureAgentsSeeded } from "@/lib/agents/seed";
  * - A task is claimed with a conditional UPDATE (status = 'queued'), so it
  *   can never run twice, even with a double click or two workers.
  * - Dependencies: a task stays "pending" until all prerequisites completed.
- *   If a prerequisite fails or is cancelled, dependants are cancelled —
- *   except the orchestrator report, which runs on whatever finished.
+ *   If a prerequisite fails or is cancelled, dependants are cancelled. The
+ *   orchestrator report runs on whatever finished when at least one step
+ *   completed (and then says what failed); otherwise it is cancelled too.
  * - One running task per agent (an agent is one employee) and a global
  *   concurrency limit enforced by the worker.
  */
@@ -74,8 +76,21 @@ export async function enqueueTask(t: NewTask): Promise<Task> {
   return task;
 }
 
-/** Moves pending tasks whose prerequisites are done to "queued"; cascades failures. */
+/**
+ * Moves pending tasks whose prerequisites are done to "queued"; cascades
+ * failures down the whole chain in one call.
+ */
 export async function promotePending(): Promise<number> {
+  let total = 0;
+  for (let pass = 0; pass < 20; pass++) {
+    const changed = await promoteOnce();
+    total += changed;
+    if (changed === 0) break;
+  }
+  return total;
+}
+
+async function promoteOnce(): Promise<number> {
   const pending = await db.task.findMany({
     where: { status: "pending" },
     include: { dependsOn: { include: { dependsOn: { select: { id: true, status: true, title: true } } } } },
@@ -86,25 +101,45 @@ export async function promotePending(): Promise<number> {
     const allFinished = deps.every((d) => isFinished(d.status));
     const allCompleted = deps.every((d) => d.status === "completed");
     const broken = deps.find((d) => d.status === "failed" || d.status === "cancelled");
-    const tolerant = t.kind === "orchestrator.report";
+    const tolerant = t.kind === "orchestrator.report" && deps.some((d) => d.status === "completed");
     if (allCompleted || (tolerant && allFinished)) {
       const r = await db.task.updateMany({ where: { id: t.id, status: "pending" }, data: { status: "queued" } });
       if (r.count) {
         changed++;
         await taskLog(t.id, "info", "Зависимости выполнены — задача в очереди");
       }
-    } else if (broken && !tolerant) {
+    } else if (broken && !tolerant && (t.kind !== "orchestrator.report" || allFinished)) {
+      const error =
+        t.kind === "orchestrator.report" && t.parentId
+          ? await workflowFailure(t.parentId)
+          : `Не выполнена зависимость: ${broken.title}`;
       const r = await db.task.updateMany({
         where: { id: t.id, status: "pending" },
-        data: { status: "cancelled", error: `Не выполнена зависимость: ${broken.title}`, completedAt: new Date() },
+        data: { status: "cancelled", error, completedAt: new Date() },
       });
       if (r.count) {
         changed++;
         await taskLog(t.id, "warn", `Отменена: зависимость «${broken.title}» завершилась со статусом ${broken.status}`);
+        if (t.parentId) await refreshWorkflow(t.parentId);
       }
     }
   }
   return changed;
+}
+
+/**
+ * «Не удалось: «Поиск товаров: …» завершился с ошибкой (причина)» — the root
+ * cause of a workflow's failure, for the report that cannot be built.
+ */
+export async function workflowFailure(parentId: string): Promise<string> {
+  const failed = await db.task.findFirst({
+    where: { parentId, status: "failed" },
+    orderBy: { createdAt: "asc" },
+    select: { title: true, error: true },
+  });
+  if (!failed) return "Не удалось: шаги миссии отменены";
+  const why = failed.error ? splitError(failed.error).summary : "причина не записана";
+  return `Не удалось: «${failed.title}» завершился с ошибкой (${why})`;
 }
 
 /**
@@ -168,16 +203,16 @@ export async function completeTask(id: string, result: unknown): Promise<void> {
 }
 
 /** Failure handling with bounded, exponential-backoff retries. */
-export async function failTask(id: string, error: string, retryable: boolean, hint?: string): Promise<"retry" | "failed"> {
+export async function failTask(id: string, error: string, retryable: boolean, hint?: string, detail?: string): Promise<"retry" | "failed"> {
   const t = await db.task.findUniqueOrThrow({ where: { id } });
-  const message = hint ? `${error}. ${hint}` : error;
+  const message = joinError(hint ? `${error}. ${hint}` : error, detail);
   if (retryable && t.attempts < t.maxAttempts) {
     const delay = 15_000 * 2 ** Math.max(0, t.attempts - 1);
     await db.task.update({
       where: { id },
       data: { status: "queued", lockedBy: null, error: message, nextRunAt: new Date(Date.now() + delay), currentStep: `Повтор через ${Math.round(delay / 1000)} с` },
     });
-    await taskLog(id, "warn", `Временная ошибка, попытка ${t.attempts}/${t.maxAttempts}: ${message}. Повтор через ${Math.round(delay / 1000)} с`);
+    await taskLog(id, "warn", `Временная ошибка, попытка ${t.attempts}/${t.maxAttempts}: ${splitError(message).summary}. Повтор через ${Math.round(delay / 1000)} с`);
     return "retry";
   }
   await db.task.update({
@@ -260,12 +295,26 @@ async function reopen(id: string, depIds: string[]) {
     data: { status: ready ? "queued" : "pending", attempts: 0, error: null, nextRunAt: null, completedAt: null, progress: 0, currentStep: null, cancelRequested: false, lockedBy: null },
   });
   await taskLog(id, "info", "Повторный запуск по запросу пользователя");
-  // Reopen dependants that were cancelled only because of this task.
+  await reopenDependants(id);
+}
+
+/**
+ * Reopens, down the chain, the steps that stopped only because of this one,
+ * and the final report, which is rebuilt once its steps finish again.
+ */
+async function reopenDependants(id: string, seen = new Set<string>()) {
   const dependants = await db.taskDependency.findMany({ where: { dependsOnId: id }, include: { task: true } });
-  for (const d of dependants) {
-    if (d.task.status === "cancelled" && d.task.error?.startsWith("Не выполнена зависимость")) {
-      await db.task.update({ where: { id: d.taskId }, data: { status: "pending", error: null, completedAt: null } });
-    }
+  for (const { task } of dependants) {
+    if (seen.has(task.id)) continue;
+    seen.add(task.id);
+    const blocked = task.status === "cancelled" && task.error?.startsWith("Не выполнена зависимость");
+    const report = task.kind === "orchestrator.report" && (task.status === "cancelled" || task.status === "failed");
+    if (!blocked && !report) continue;
+    await db.task.update({
+      where: { id: task.id },
+      data: { status: "pending", error: null, completedAt: null, attempts: 0, progress: 0, currentStep: null },
+    });
+    await reopenDependants(task.id, seen);
   }
 }
 

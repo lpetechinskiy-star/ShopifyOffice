@@ -10,7 +10,6 @@ import {
   failTask,
   promotePending,
   recoverInterruptedTasks,
-  refreshWorkflow,
   requeueTask,
   retryTask,
 } from "@/server/queue/queue";
@@ -131,16 +130,42 @@ describe("dependencies and workflows", () => {
     expect((await db.task.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("queued");
   });
 
-  it("cancels dependents of a failed step, but the final report still runs", async () => {
+  it("шаг упал → зависимые и отчёт отменены, отчёт называет причину, миссия не «Готово»", async () => {
     const { parent, a, b, r } = await workflow();
     await claimNextTask("w");
-    await failTask(a.id, "no sources", false);
+    await failTask(a.id, "Gemini не принял формат ответа", false, undefined, "400 too many states");
+    await promotePending();
     await promotePending();
     expect((await db.task.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("cancelled");
+    const report = await db.task.findUniqueOrThrow({ where: { id: r.id } });
+    expect(report.status).toBe("cancelled");
+    expect(report.error).toBe("Не удалось: «research» завершился с ошибкой (Gemini не принял формат ответа)");
+    expect((await db.task.findUniqueOrThrow({ where: { id: parent.id } })).status).toBe("failed");
+  });
+
+  it("the report runs on partial results when at least one step completed", async () => {
+    const parent = await enqueueTask({ title: "wf", kind: "orchestrator.workflow" });
+    const a = await task("research", { parentId: parent.id });
+    const b = await enqueueTask({ title: "ads", kind: "ad-strategist.concepts", agentId: "ad-strategist", parentId: parent.id });
+    const r = await enqueueTask({ title: "report", kind: "orchestrator.report", parentId: parent.id, dependsOn: [a.id, b.id] });
+    await claimNextTask("w");
+    await claimNextTask("w");
+    await completeTask(a.id, { ok: true });
+    await failTask(b.id, "boom", false);
     await promotePending();
     expect((await db.task.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("queued");
-    await refreshWorkflow(parent.id);
-    expect((await db.task.findUniqueOrThrow({ where: { id: parent.id } })).status).toBe("queued");
+  });
+
+  it("retrying the failed step reopens the whole chain and the report", async () => {
+    const { a, b, r } = await workflow();
+    await claimNextTask("w");
+    await failTask(a.id, "boom", false);
+    await promotePending();
+    await promotePending();
+    await retryTask(a.id);
+    expect((await db.task.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("queued");
+    expect((await db.task.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("pending");
+    expect((await db.task.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("pending");
   });
 
   it("cancelling a workflow cancels queued steps and flags running ones", async () => {

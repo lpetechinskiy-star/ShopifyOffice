@@ -6,7 +6,7 @@ import { requestApproval } from "@/server/approvals/service";
 import { LevelSchema, ProductTargetSchema, productContext, refsToEvidence, resolveProducts, saveFact, usdPrice } from "@/server/agents/shared";
 import type { TaskRunner } from "@/server/agents/types";
 
-const Output = z.object({
+export const Output = z.object({
   suppliers: z
     .array(
       z.object({

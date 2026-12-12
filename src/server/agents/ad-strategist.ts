@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { ProductTargetSchema, productContext, resolveProducts } from "@/server/agents/shared";
 import type { TaskRunner } from "@/server/agents/types";
 
-const Output = z.object({
+export const Output = z.object({
   concepts: z
     .array(
       z.object({

@@ -5,7 +5,13 @@
 export class TaskError extends Error {
   constructor(
     message: string,
-    public readonly options: { retryable: boolean; hint?: string; code?: string } = { retryable: false },
+    public readonly options: {
+      retryable: boolean;
+      hint?: string;
+      code?: string;
+      /** The provider's full error text, shown behind «Подробнее» */
+      detail?: string;
+    } = { retryable: false },
   ) {
     super(message);
     this.name = "TaskError";
@@ -15,6 +21,9 @@ export class TaskError extends Error {
   }
   get hint() {
     return this.options.hint;
+  }
+  get detail() {
+    return this.options.detail;
   }
   get code() {
     return this.options.code ?? "TASK_ERROR";
@@ -29,7 +38,10 @@ export class CancelledError extends Error {
 }
 
 export function isAbortError(err: unknown): boolean {
-  return err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+  return (
+    err instanceof Error &&
+    (err.name === "AbortError" || err.name === "TimeoutError")
+  );
 }
 
 export function errorMessage(err: unknown): string {

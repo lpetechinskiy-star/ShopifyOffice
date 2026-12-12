@@ -17,7 +17,7 @@ export const MissionInputSchema = z.object({
 });
 export type MissionInput = z.input<typeof MissionInputSchema>;
 
-const ClassificationSchema = z.object({
+export const ClassificationSchema = z.object({
   intent: IntentSchema,
   query: z.string().min(2).max(120),
 });
