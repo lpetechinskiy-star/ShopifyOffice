@@ -10,7 +10,7 @@ const after = ["Place it on the glass and press start", "It works across the pan
 
 export function ProblemSolution() {
   return (
-    <section id="rethought" aria-labelledby="rethought-title" className="py-20 md:py-28">
+    <section id="rethought" aria-labelledby="rethought-title" className="aura aura-cream-left aura-fade py-20 md:py-32">
       <div className="container-page grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-16">
         <div className="lg:col-span-5">
           <Reveal>
@@ -18,27 +18,32 @@ export function ProblemSolution() {
               id="rethought-title"
               eyebrow="The idea"
               title="Window Cleaning, Rethought."
+              accent="Rethought."
               lead="Big windows bring in the light — and show every mark. Keeping them clear usually means time, effort and a little risk. PUREL is designed to take the repetitive part off your hands."
             />
           </Reveal>
-          <Reveal delay={0.1} className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <div>
+          <Reveal delay={0.1} className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="rounded-[22px] bg-cream-deep/70 p-5 ring-1 ring-line">
               <h3 className="text-sm font-medium text-muted">The usual way</h3>
-              <ul className="mt-3 space-y-3">
+              <ul className="mt-4 space-y-3">
                 {before.map((t) => (
                   <li key={t} className="flex gap-3 text-[0.9375rem] leading-snug text-ink-soft">
-                    <Minus className="mt-0.5 size-4 shrink-0 text-muted" strokeWidth={1.8} aria-hidden="true" />
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-ink/[0.07]">
+                      <Minus className="size-3 text-muted" strokeWidth={2.2} aria-hidden="true" />
+                    </span>
                     {t}
                   </li>
                 ))}
               </ul>
             </div>
-            <div>
-              <h3 className="text-sm font-medium text-ink">With PUREL</h3>
-              <ul className="mt-3 space-y-3">
+            <div className="aura aura-teal rounded-[22px] p-5 text-white shadow-[var(--shadow-lift)]">
+              <h3 className="text-sm font-medium text-mint">With PUREL</h3>
+              <ul className="mt-4 space-y-3">
                 {after.map((t) => (
-                  <li key={t} className="flex gap-3 text-[0.9375rem] leading-snug text-ink">
-                    <Check className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <li key={t} className="flex gap-3 text-[0.9375rem] leading-snug">
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-mint text-teal">
+                      <Check className="size-3" strokeWidth={2.6} aria-hidden="true" />
+                    </span>
                     {t}
                   </li>
                 ))}
@@ -46,9 +51,15 @@ export function ProblemSolution() {
             </div>
           </Reveal>
         </div>
-        <Reveal delay={0.05} className="lg:col-span-7">
-          <BeforeAfter {...media.beforeAfter} />
-          <p className="mt-3 text-xs text-muted">Illustration rendered for this page. Real-world results depend on the glass and conditions.</p>
+        <Reveal delay={0.05} className="relative lg:col-span-7">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-8 -z-10 bg-[radial-gradient(closest-side,rgb(143_191_165/0.55),transparent)]"
+          />
+          <div className="rounded-[30px] bg-white/50 p-2 ring-1 ring-white/80 shadow-[var(--shadow-lift)] backdrop-blur-sm sm:p-2.5">
+            <BeforeAfter {...media.beforeAfter} />
+          </div>
+          <p className="mt-4 text-xs text-muted">Illustration rendered for this page. Real-world results depend on the glass and conditions.</p>
         </Reveal>
       </div>
     </section>

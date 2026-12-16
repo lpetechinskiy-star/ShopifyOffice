@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { anatomy } from "@/data/anatomy";
 import { media } from "@/data/media";
+import { useMounted } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,7 +16,9 @@ import { cn } from "@/lib/utils";
 export function Anatomy() {
   const [active, setActive] = useState(0);
   const [auto, setAuto] = useState(true);
-  const reduce = useReducedMotion();
+  const mounted = useMounted();
+  const prefersReduced = useReducedMotion();
+  const reduce = mounted && prefersReduced === true;
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { amount: 0.4 });
 
@@ -32,13 +35,13 @@ export function Anatomy() {
   const point = anatomy[active];
 
   return (
-    <section id="design" aria-labelledby="design-title" className="relative overflow-hidden bg-ink py-20 text-white md:py-28">
+    <section id="design" aria-labelledby="design-title" className="aura aura-teal grain mx-2 rounded-[32px] py-20 text-white sm:mx-3 md:mx-5 md:rounded-[48px] md:py-32">
       {/* a soft pool of light behind the device */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[55%] h-[70%] w-[90%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.09),transparent)]"
+        className="pointer-events-none absolute left-1/2 top-[55%] h-[70%] w-[90%] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgb(185_216_197/0.35),rgb(185_216_197/0.08)_60%,transparent)]"
       />
-      <div className="container-page relative">
+      <div className="container-page relative z-10">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -46,11 +49,11 @@ export function Anatomy() {
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-2xl text-center"
         >
-          <p className="eyebrow !text-white/55">Design</p>
+          <p className="eyebrow eyebrow-light">Design</p>
           <h2 id="design-title" className="mt-4 text-title font-semibold text-balance">
-            Considered down to the last detail.
+            Considered down to <span className="accent text-[1.08em] !text-mint">the last detail.</span>
           </h2>
-          <p className="mt-5 text-[1.0625rem] leading-relaxed text-white/65 md:text-lg">
+          <p className="mt-5 text-[1.0625rem] leading-relaxed text-white/70 md:text-lg">
             A quiet object for a busy surface. Every part of PUREL is shaped to be simple to use and easy to live with.
           </p>
         </motion.div>
@@ -74,11 +77,11 @@ export function Anatomy() {
                 className="group absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center"
                 style={{ left: `${p.x}%`, top: `${p.y}%` }}
               >
-                {i === active && !reduce && <span className="absolute size-9 animate-ping rounded-full bg-white/30" />}
+                {i === active && !reduce && <span className="absolute size-9 animate-ping rounded-full bg-mint/50" />}
                 <span
                   className={cn(
-                    "relative grid size-7 place-items-center rounded-full text-xs font-semibold tabular-nums shadow-[0_4px_16px_rgb(0_0_0/0.35)] transition",
-                    i === active ? "scale-110 bg-white text-ink" : "bg-ink/70 text-white ring-1 ring-white/50 backdrop-blur-sm group-hover:bg-ink",
+                    "relative grid size-7 place-items-center rounded-full text-xs font-semibold tabular-nums shadow-[0_4px_16px_rgb(11_47_49/0.45)] transition",
+                    i === active ? "scale-110 bg-mint text-teal" : "bg-teal/75 text-white ring-1 ring-mint/60 backdrop-blur-sm group-hover:bg-teal",
                   )}
                 >
                   {i + 1}
@@ -96,11 +99,11 @@ export function Anatomy() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.35 }}
-                className="max-w-md rounded-[16px] border border-white/10 bg-white/[0.06] px-6 py-4 text-center backdrop-blur-md"
+                className="max-w-md rounded-[18px] border border-white/15 bg-teal-night/40 px-6 py-4 text-center backdrop-blur-md"
                 aria-live="polite"
               >
                 <p className="font-medium">{point.title}</p>
-                <p className="mt-1 text-sm text-white/65">{point.body}</p>
+                <p className="mt-1 text-sm text-white/70">{point.body}</p>
               </motion.div>
             </AnimatePresence>
           </div>
@@ -115,19 +118,19 @@ export function Anatomy() {
                 aria-pressed={i === active}
                 className={cn(
                   "flex w-full gap-3 rounded-[14px] p-4 text-left transition md:block",
-                  i === active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]",
+                  i === active ? "bg-white/[0.1] ring-1 ring-mint/30" : "hover:bg-white/[0.05]",
                 )}
               >
-                <span className={cn("font-mono text-xs tabular-nums", i === active ? "text-white" : "text-white/45")}>0{i + 1}</span>
+                <span className={cn("font-mono text-xs tabular-nums", i === active ? "text-mint" : "text-white/50")}>0{i + 1}</span>
                 <span className="block">
                   <span className={cn("block text-[0.9375rem] font-medium md:mt-2", i === active ? "text-white" : "text-white/70")}>{p.title}</span>
-                  <span className="mt-1 block text-sm leading-relaxed text-white/55 md:hidden">{p.body}</span>
+                  <span className="mt-1 block text-sm leading-relaxed text-white/65 md:hidden">{p.body}</span>
                 </span>
               </button>
             </li>
           ))}
         </ol>
-        <p className="mt-8 text-center text-xs text-white/40">Concept render. Final materials and details will be confirmed before launch.</p>
+        <p className="mt-8 text-center text-xs text-white/55">Concept render. Final materials and details will be confirmed before launch.</p>
       </div>
     </section>
   );

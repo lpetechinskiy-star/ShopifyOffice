@@ -5,7 +5,7 @@
  * file names, or update the imports here.
  */
 import heroDesktop from "@/public/images/hero/hero-desktop.jpg";
-import heroWide from "@/public/images/hero/hero-wide.jpg";
+import heroCutout from "@/public/images/hero/robot-cutout.webp";
 import anatomyImg from "@/public/images/anatomy/robot-white.webp";
 import heroMobile from "@/public/images/hero/hero-mobile.jpg";
 import beforeImg from "@/public/images/scenes/glass-before.jpg";
@@ -18,7 +18,7 @@ import videoPoster from "@/public/videos/purel-concept-poster.jpg";
 
 export const media = {
   hero: {
-    wide: heroWide,
+    cutout: heroCutout,
     desktop: heroDesktop,
     mobile: heroMobile,
     alt: "PUREL window cleaning robot working on a tall living-room window on a bright day (concept render)",
@@ -36,7 +36,7 @@ export const media = {
   },
   anatomy: {
     src: anatomyImg,
-    alt: "PUREL in Cloud White, three-quarter view on a dark background (concept render)",
+    alt: "PUREL in Cloud White, three-quarter view (concept render)",
   },
   /** Frames of the scroll animation, relative to the home page. */
   story: {

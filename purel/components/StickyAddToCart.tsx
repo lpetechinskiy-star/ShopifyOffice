@@ -52,14 +52,14 @@ export function StickyAddToCart() {
           transition={{ type: "spring", stiffness: 420, damping: 38 }}
           data-testid="sticky-atc"
         >
-          <div className="flex items-center gap-3 rounded-[18px] border border-line bg-white/95 p-2 pl-2.5 shadow-[var(--shadow-sheet)] backdrop-blur-md">
-            <div className="relative size-11 shrink-0 overflow-hidden rounded-[10px] bg-mist">
+          <div className="flex items-center gap-3 rounded-[22px] bg-white/85 p-2 pl-2.5 shadow-[var(--shadow-sheet)] ring-1 ring-white backdrop-blur-xl">
+            <div className="relative size-11 shrink-0 overflow-hidden rounded-[14px] bg-mist">
               <Image src={variant.images[0].src} alt="" fill sizes="44px" className="object-cover" />
             </div>
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-sm font-medium">{product.shortName}</p>
               <p className="truncate text-xs text-muted">
-                {variant.name} · <span className="tabular-nums">{formatPrice(variant.priceCents)}</span>
+                {variant.name} · <span className="font-medium tabular-nums text-teal">{formatPrice(variant.priceCents)}</span>
               </p>
             </div>
             <button

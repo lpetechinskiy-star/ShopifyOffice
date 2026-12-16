@@ -42,7 +42,7 @@ export function ProductGallery({ images, label }: { images: GalleryImage[]; labe
 
   return (
     <div role="region" aria-roledescription="carousel" aria-label={label} className="min-w-0">
-      <div className="group relative aspect-square overflow-hidden rounded-[20px] bg-mist">
+      <div className="group relative aspect-square overflow-hidden rounded-[28px] bg-mist shadow-[var(--shadow-lift)] ring-1 ring-white/80">
         <AnimatePresence initial={false} custom={dir}>
           <motion.div
             key={image.src.src}
@@ -86,7 +86,7 @@ export function ProductGallery({ images, label }: { images: GalleryImage[]; labe
           type="button"
           onClick={() => setViewer(true)}
           aria-label="View fullscreen"
-          className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-white/90 text-ink shadow-[var(--shadow-soft)] transition hover:bg-white"
+          className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-white/80 text-teal shadow-[var(--shadow-soft)] backdrop-blur-sm transition hover:scale-105 hover:bg-white"
         >
           <Maximize2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -94,7 +94,7 @@ export function ProductGallery({ images, label }: { images: GalleryImage[]; labe
           type="button"
           onClick={() => step(-1)}
           aria-label="Previous image"
-          className="absolute left-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink shadow-[var(--shadow-soft)] transition hover:bg-white sm:grid"
+          className="absolute left-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-teal shadow-[var(--shadow-soft)] backdrop-blur-sm transition hover:scale-105 hover:bg-white sm:grid"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -102,7 +102,7 @@ export function ProductGallery({ images, label }: { images: GalleryImage[]; labe
           type="button"
           onClick={() => step(1)}
           aria-label="Next image"
-          className="absolute right-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink shadow-[var(--shadow-soft)] transition hover:bg-white sm:grid"
+          className="absolute right-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-teal shadow-[var(--shadow-soft)] backdrop-blur-sm transition hover:scale-105 hover:bg-white sm:grid"
         >
           <ChevronRight className="size-5" strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -110,7 +110,7 @@ export function ProductGallery({ images, label }: { images: GalleryImage[]; labe
         {/* indicators (phones) */}
         <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5 sm:hidden" aria-hidden="true">
           {images.map((img, i) => (
-            <span key={img.src.src} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-5 bg-ink" : "w-1.5 bg-ink/25")} />
+            <span key={img.src.src} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-5 bg-teal" : "w-1.5 bg-teal/25")} />
           ))}
         </div>
         <p className="sr-only" aria-live="polite">
@@ -128,8 +128,8 @@ export function ProductGallery({ images, label }: { images: GalleryImage[]; labe
               aria-label={`Show image ${i + 1}`}
               aria-current={i === index}
               className={cn(
-                "relative block aspect-square w-full overflow-hidden rounded-[12px] bg-mist transition",
-                i === index ? "ring-2 ring-ink ring-offset-2 ring-offset-canvas" : "opacity-70 hover:opacity-100",
+                "relative block aspect-square w-full overflow-hidden rounded-[14px] bg-mist transition duration-300",
+                i === index ? "ring-2 ring-teal ring-offset-2 ring-offset-[#e8f0e8]" : "opacity-75 hover:-translate-y-0.5 hover:opacity-100",
               )}
             >
               <Image src={img.src} alt="" fill sizes="120px" className="object-cover" />
@@ -196,7 +196,7 @@ function Lightbox({
           aria-modal="true"
           aria-label="Product images, fullscreen"
           tabIndex={-1}
-          className="fixed inset-0 z-[70] flex flex-col bg-paper"
+          className="aura aura-product fixed inset-0 z-[70] flex flex-col"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -213,11 +213,11 @@ function Lightbox({
                 onClick={() => setZoom((z) => !z)}
                 aria-label={zoom ? "Zoom out" : "Zoom in"}
                 aria-pressed={zoom}
-                className="grid size-11 place-items-center rounded-full hover:bg-mist"
+                className="grid size-11 place-items-center rounded-full hover:bg-white/70"
               >
                 {zoom ? <ZoomOut className="size-5" strokeWidth={1.7} aria-hidden="true" /> : <ZoomIn className="size-5" strokeWidth={1.7} aria-hidden="true" />}
               </button>
-              <button type="button" onClick={onClose} aria-label="Close fullscreen" data-autofocus className="grid size-11 place-items-center rounded-full hover:bg-mist">
+              <button type="button" onClick={onClose} aria-label="Close fullscreen" data-autofocus className="grid size-11 place-items-center rounded-full hover:bg-white/70">
                 <X className="size-6" strokeWidth={1.6} aria-hidden="true" />
               </button>
             </div>
@@ -261,7 +261,7 @@ function Lightbox({
               type="button"
               onClick={() => onStep(-1)}
               aria-label="Previous image"
-              className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow-[var(--shadow-soft)] md:left-6"
+              className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white text-teal shadow-[var(--shadow-soft)] md:left-6"
             >
               <ChevronLeft className="size-5" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -269,7 +269,7 @@ function Lightbox({
               type="button"
               onClick={() => onStep(1)}
               aria-label="Next image"
-              className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow-[var(--shadow-soft)] md:right-6"
+              className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white text-teal shadow-[var(--shadow-soft)] md:right-6"
             >
               <ChevronRight className="size-5" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -277,7 +277,7 @@ function Lightbox({
 
           <div className="flex shrink-0 justify-center gap-1.5 pb-[max(20px,env(safe-area-inset-bottom))] pt-4" aria-hidden="true">
             {images.map((img, i) => (
-              <span key={img.src.src} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-6 bg-ink" : "w-1.5 bg-ink/20")} />
+              <span key={img.src.src} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-6 bg-teal" : "w-1.5 bg-teal/20")} />
             ))}
           </div>
           <p className="sr-only">Tap the image to zoom. Swipe or use the arrow keys to move between images.</p>

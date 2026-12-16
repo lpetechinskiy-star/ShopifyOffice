@@ -30,7 +30,7 @@ export function CartDrawer() {
       {isOpen && (
         <div className="fixed inset-0 z-[60]" data-testid="cart-drawer">
           <motion.div
-            className="absolute inset-0 bg-ink/35"
+            className="absolute inset-0 bg-teal-night/40 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -56,8 +56,8 @@ export function CartDrawer() {
             }}
             className={
               wide
-                ? "absolute inset-y-0 right-0 flex w-[min(440px,100%)] flex-col bg-paper shadow-[var(--shadow-lift)]"
-                : "absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col rounded-t-[20px] bg-paper shadow-[var(--shadow-sheet)]"
+                ? "absolute inset-y-0 right-0 flex w-[min(440px,100%)] flex-col bg-canvas shadow-[var(--shadow-lift)]"
+                : "absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col rounded-t-[28px] bg-canvas shadow-[var(--shadow-sheet)]"
             }
           >
             {!wide && (
@@ -66,7 +66,7 @@ export function CartDrawer() {
                 onPointerDown={(e) => drag.start(e)}
                 aria-hidden="true"
               >
-                <span className="h-1 w-10 rounded-full bg-line-strong" />
+                <span className="h-1 w-10 rounded-full bg-teal/25" />
               </div>
             )}
             <div
@@ -76,14 +76,14 @@ export function CartDrawer() {
               <h2 id="cart-title" className="text-lg font-semibold tracking-[-0.015em]">
                 Your Bag{count > 0 && <span className="ml-1.5 font-normal text-muted">({count})</span>}
               </h2>
-              <button type="button" onClick={close} aria-label="Close bag" className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-mist">
+              <button type="button" onClick={close} aria-label="Close bag" className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-mist hover:text-teal">
                 <X className="size-5" strokeWidth={1.7} aria-hidden="true" />
               </button>
             </div>
 
             {lines.length === 0 ? (
               <div className="flex flex-col items-center px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-10 text-center md:flex-1 md:justify-center">
-                <span className="grid size-14 place-items-center rounded-full bg-mist">
+                <span className="grid size-14 place-items-center rounded-full bg-mint/60 text-teal">
                   <ShoppingBag className="size-6 text-muted" strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <p className="mt-5 font-medium">Your bag is empty</p>
@@ -110,7 +110,7 @@ export function CartDrawer() {
                           className="flex gap-4 overflow-hidden py-5"
                           data-testid="cart-line"
                         >
-                          <div className="relative size-20 shrink-0 overflow-hidden rounded-[12px] bg-mist">
+                          <div className="relative size-20 shrink-0 overflow-hidden rounded-[14px] bg-mist">
                             <Image src={v.images[0].src} alt="" fill sizes="80px" className="object-cover" />
                           </div>
                           <div className="flex min-w-0 flex-1 flex-col">
@@ -134,7 +134,7 @@ export function CartDrawer() {
                               <button
                                 type="button"
                                 onClick={() => cart.remove(line.variantId)}
-                                className="rounded-md px-1 text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-ink"
+                                className="rounded-md px-1 text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-teal hover:decoration-teal"
                                 aria-label={`Remove ${product.name}, ${v.name}`}
                               >
                                 Remove
@@ -146,7 +146,7 @@ export function CartDrawer() {
                     })}
                   </AnimatePresence>
                 </ul>
-                <div className="shrink-0 border-t border-line bg-paper px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-5 md:px-6 md:pb-6">
+                <div className="shrink-0 border-t border-line bg-gradient-to-b from-mist to-canvas px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-5 md:px-6 md:pb-6">
                   <div className="flex items-baseline justify-between">
                     <p className="font-medium">Subtotal</p>
                     <p className="text-lg font-semibold tabular-nums" data-testid="subtotal">
@@ -159,7 +159,7 @@ export function CartDrawer() {
                   <Link href="/checkout" onClick={close} className="btn btn-primary mt-5 w-full" data-testid="checkout-link">
                     Checkout <span className="font-normal text-white/70">(Demo)</span>
                   </Link>
-                  <button type="button" onClick={close} className="btn mt-2 w-full text-ink hover:bg-mist">
+                  <button type="button" onClick={close} className="btn mt-2 w-full text-teal hover:bg-mist">
                     Continue Shopping
                   </button>
                 </div>

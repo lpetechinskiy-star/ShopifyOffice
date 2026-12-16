@@ -37,7 +37,7 @@ export function ProductCard() {
   };
 
   return (
-    <div className="card p-6 md:p-8">
+    <div className="rounded-[28px] bg-white/85 p-6 shadow-[var(--shadow-lift)] ring-1 ring-white backdrop-blur-xl md:p-8">
       <div className="flex items-start gap-4">
         <div className="relative size-16 shrink-0 overflow-hidden rounded-[12px] bg-mist lg:hidden">
           <Image src={variant.images[0].src} alt="" fill sizes="64px" className="object-cover" />
@@ -52,11 +52,11 @@ export function ProductCard() {
       <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted">{product.description}</p>
 
       <div className="mt-6 flex items-center gap-3">
-        <p className="text-2xl font-semibold tabular-nums tracking-[-0.02em]" data-testid="price">
+        <p className="text-[1.75rem] font-semibold tabular-nums tracking-[-0.03em] text-teal" data-testid="price">
           {formatPrice(variant.priceCents)}
         </p>
         {product.pricing.isPlaceholder && (
-          <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-medium text-muted" title="Final retail price to be confirmed">
+          <span className="rounded-full bg-coral-soft px-2.5 py-1 text-xs font-medium text-[#8a4527]" title="Final retail price to be confirmed">
             Demo price
           </span>
         )}
@@ -88,7 +88,7 @@ export function ProductCard() {
                 disabled={!v.available}
                 className={cn(
                   "flex min-h-11 items-center gap-2.5 rounded-full border py-1.5 pl-1.5 pr-4 text-sm transition",
-                  selected ? "border-ink bg-paper" : "border-line bg-paper hover:border-line-strong",
+                  selected ? "border-teal bg-mist/60 shadow-[0_0_0_1px_var(--color-teal)]" : "border-line bg-paper hover:border-teal/40",
                 )}
               >
                 <span className="size-7 rounded-full border border-black/10" style={{ background: v.swatch }} aria-hidden="true" />
@@ -123,21 +123,21 @@ export function ProductCard() {
       </div>
       {room === 0 && <p className="mt-2 text-xs text-muted">You can order up to {product.maxQuantity} per finish.</p>}
 
-      <ul className="mt-7 divide-y divide-line border-y border-line text-sm">
-        <li className="flex gap-3 py-4">
-          <Truck className="mt-0.5 size-[18px] shrink-0 text-ink" strokeWidth={1.6} aria-hidden="true" />
+      <ul className="mt-7 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <li className="flex gap-3 rounded-[16px] bg-mist/60 p-4">
+          <Truck className="mt-0.5 size-[18px] shrink-0 text-teal" strokeWidth={1.6} aria-hidden="true" />
           <div>
             <p className="font-medium">Delivery</p>
             <p className="mt-0.5 text-muted">{product.delivery}</p>
           </div>
         </li>
-        <li className="flex gap-3 py-4">
-          <RotateCcw className="mt-0.5 size-[18px] shrink-0 text-ink" strokeWidth={1.6} aria-hidden="true" />
+        <li className="flex gap-3 rounded-[16px] bg-mist/60 p-4">
+          <RotateCcw className="mt-0.5 size-[18px] shrink-0 text-teal" strokeWidth={1.6} aria-hidden="true" />
           <div>
             <p className="font-medium">Returns</p>
             <p className="mt-0.5 text-muted">
               {product.returns}{" "}
-              <Link href="/info/returns" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              <Link href="/info/returns" className="text-teal underline decoration-teal/30 underline-offset-4 hover:decoration-teal">
                 Returns page
               </Link>
             </p>

@@ -24,7 +24,7 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
           aria-modal="true"
           aria-label="Menu"
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex flex-col bg-canvas md:hidden"
+          className="aura aura-hero fixed inset-0 z-50 flex flex-col bg-canvas md:hidden"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -39,28 +39,30 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
               onClick={onClose}
               aria-label="Close menu"
               data-autofocus
-              className="grid size-11 place-items-center rounded-full hover:bg-mist"
+              className="grid size-11 place-items-center rounded-full hover:bg-white/60"
             >
               <X className="size-[22px]" strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
           <nav aria-label="Mobile" className="container-page flex-1 overflow-y-auto pb-[max(24px,env(safe-area-inset-bottom))]">
-            <ul className="mt-6 border-t border-line">
+            <ul className="mt-6 border-t border-teal/15">
               {mainNav.map((item, i) => (
                 <motion.li
                   key={item.href}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                  className="border-b border-line"
+                  className="border-b border-teal/15"
                 >
                   <Link
                     href={item.href}
                     onClick={onClose}
-                    className="flex items-center justify-between py-5 text-[1.75rem] font-medium tracking-[-0.02em]"
+                    className="group flex items-center justify-between py-5 text-[1.85rem] font-medium tracking-[-0.03em] transition-colors hover:text-teal"
                   >
                     {item.label}
-                    <ArrowRight className="size-5 text-muted" strokeWidth={1.6} aria-hidden="true" />
+                    <span className="grid size-10 place-items-center rounded-full bg-white/60 text-teal transition-transform group-hover:translate-x-1">
+                      <ArrowRight className="size-5" strokeWidth={1.6} aria-hidden="true" />
+                    </span>
                   </Link>
                 </motion.li>
               ))}
@@ -71,7 +73,7 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
               {policies.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} onClick={onClose} className="hover:text-ink">
+                  <Link href={l.href} onClick={onClose} className="hover:text-teal">
                     {l.label}
                   </Link>
                 </li>

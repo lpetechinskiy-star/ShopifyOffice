@@ -34,7 +34,7 @@ export function BeforeAfter({
   return (
     <div
       ref={box}
-      className="relative aspect-[4/3] touch-pan-y select-none overflow-hidden rounded-[20px] bg-sky shadow-[var(--shadow-soft)]"
+      className="relative aspect-[4/3] touch-pan-y select-none overflow-hidden rounded-[22px] bg-sky"
       onPointerDown={(e) => {
         dragging.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -48,10 +48,10 @@ export function BeforeAfter({
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         <Image src={before} alt={beforeAlt} fill sizes="(min-width: 1024px) 56vw, 100vw" className="object-cover" draggable={false} />
       </div>
-      <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-ink backdrop-blur-sm">
+      <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-ink-soft backdrop-blur-sm">
         Before
       </span>
-      <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-ink/80 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
+      <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-teal/90 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
         After
       </span>
       <div className="pointer-events-none absolute inset-y-0 w-px bg-white shadow-[0_0_0_0.5px_rgb(32_39_44/0.15)]" style={{ left: `${pos}%` }} />
@@ -72,7 +72,7 @@ export function BeforeAfter({
           else return;
           e.preventDefault();
         }}
-        className="absolute top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow-[var(--shadow-lift)] transition-transform active:scale-95"
+        className="absolute top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-teal shadow-[var(--shadow-lift)] ring-4 ring-white/40 transition-transform hover:scale-105 active:scale-95"
         style={{ left: `${pos}%` }}
       >
         <MoveHorizontal className="size-5" strokeWidth={1.7} aria-hidden="true" />

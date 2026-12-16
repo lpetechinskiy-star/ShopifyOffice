@@ -7,7 +7,7 @@ import { ProductGallery } from "./ProductGallery";
 export function ProductSection() {
   const { variant } = useSelection();
   return (
-    <section id="product" aria-labelledby="product-title" className="scroll-mt-20 bg-mist py-16 md:py-24" data-testid="product-section">
+    <section id="product" aria-labelledby="product-title" className="aura aura-product aura-fade scroll-mt-20 py-16 md:py-28" data-testid="product-section">
       <div className="container-page grid gap-8 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-7">
           {/* remount on finish change so the gallery starts at the first image */}

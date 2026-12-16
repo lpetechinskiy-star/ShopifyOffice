@@ -8,18 +8,18 @@ const date = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }
 
 export function Reviews() {
   return (
-    <section id="reviews" aria-labelledby="reviews-title" className="py-20 md:py-28">
+    <section id="reviews" aria-labelledby="reviews-title" className="aura aura-cream-right aura-fade py-20 md:py-32">
       <div className="container-page">
         <Reveal>
-          <SectionHeading id="reviews-title" eyebrow="Reviews" title="Made for Modern Living." />
+          <SectionHeading id="reviews-title" eyebrow="Reviews" title="Made for Modern Living." accent="Modern Living." />
         </Reveal>
         {reviews.length === 0 ? (
-          <Reveal delay={0.08} className="mt-12 flex flex-col items-start gap-5 rounded-[20px] border border-dashed border-line-strong p-8 md:mt-16 md:flex-row md:items-center md:p-10">
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mist">
-              <MessageSquareText className="size-5 text-muted" strokeWidth={1.6} aria-hidden="true" />
+          <Reveal delay={0.08} className="mt-12 flex flex-col items-start gap-6 rounded-[28px] border border-dashed border-teal/30 bg-gradient-to-br from-white/80 to-mist/80 p-8 md:mt-16 md:flex-row md:items-center md:p-10">
+            <span className="grid size-14 shrink-0 place-items-center rounded-[18px] bg-teal shadow-[var(--shadow-lift)]">
+              <MessageSquareText className="size-6 text-mint" strokeWidth={1.6} aria-hidden="true" />
             </span>
             <div>
-              <p className="font-medium" data-testid="reviews-empty">
+              <p className="text-lg font-semibold tracking-[-0.015em]" data-testid="reviews-empty">
                 No reviews yet
               </p>
               <p className="mt-1 max-w-xl text-[0.9375rem] leading-relaxed text-muted">
@@ -30,7 +30,7 @@ export function Reviews() {
         ) : (
           <ul className="mt-12 grid gap-4 md:mt-16 md:grid-cols-2 lg:grid-cols-3">
             {reviews.map((r) => (
-              <li key={r.id} className="card p-6">
+              <li key={r.id} className="card p-6 ring-1 ring-white">
                 <p className="text-sm text-muted">
                   <span className="sr-only">Rating: </span>
                   {r.rating} out of 5

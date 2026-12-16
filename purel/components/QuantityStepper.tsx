@@ -20,7 +20,7 @@ export function QuantityStepper({
   label?: string;
 }) {
   const btn = cn(
-    "grid place-items-center rounded-full text-ink transition hover:bg-mist disabled:text-line-strong disabled:hover:bg-transparent",
+    "grid place-items-center rounded-full text-teal transition hover:bg-mist disabled:text-line-strong disabled:hover:bg-transparent",
     size === "md" ? "size-11" : "size-9",
   );
   return (

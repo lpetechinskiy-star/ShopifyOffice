@@ -19,3 +19,7 @@ listed here for transparency:
 | Mid-Century Lounge Chair | model | room props |
 
 The PUREL device itself (shape, materials, wordmark) is an original design created for this project.
+
+## Fonts
+
+- Instrument Serif (regular and italic), by Rodrigo Fuenzalida and Jordan Egstad — SIL Open Font License 1.1. Self-hosted from `app/fonts/`.

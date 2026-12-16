@@ -4,6 +4,7 @@ import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform 
 import { useEffect, useRef, useState } from "react";
 
 import { media } from "@/data/media";
+import { useMounted } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 
 const captions = [
@@ -25,7 +26,10 @@ export function ScrollStory() {
   const current = useRef(0);
   const [loaded, setLoaded] = useState(0);
   const [step, setStep] = useState(0);
-  const reduce = useReducedMotion();
+  // the server cannot know the preference: decide only after hydration
+  const mounted = useMounted();
+  const prefersReduced = useReducedMotion();
+  const reduce = mounted && prefersReduced === true;
   const { scrollYProgress } = useScroll({ target: box, offset: ["start start", "end end"] });
   const bar = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
 
@@ -74,7 +78,7 @@ export function ScrollStory() {
   if (reduce) {
     return (
       <div className="container-page">
-        <div className="mx-auto max-w-5xl overflow-hidden rounded-[20px] bg-ink">
+        <div className="mx-auto max-w-5xl overflow-hidden rounded-[28px] bg-teal-night shadow-[var(--shadow-glow)]">
           {/* eslint-disable-next-line @next/next/no-img-element -- a plain frame of the animation */}
           <img src={frame(frameCount - 1)} alt="PUREL partway through a cleaning cycle (concept render)" width={width} height={height} className="h-auto w-full" />
         </div>
@@ -94,23 +98,31 @@ export function ScrollStory() {
     <div ref={box} className="relative h-[260vh]" data-testid="scroll-story">
       <div className="sticky top-0 flex h-svh flex-col justify-center py-6">
         <div className="container-page">
-          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-[20px] bg-ink shadow-[var(--shadow-lift)]">
+          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-[28px] bg-teal-night shadow-[var(--shadow-glow)] ring-1 ring-white/70">
             <canvas ref={canvas} width={width} height={height} className="block aspect-video w-full" aria-label="Concept animation of PUREL cleaning a window, advancing as you scroll" role="img" />
             {loaded < frameCount && (
-              <span className="absolute right-3 top-3 rounded-full bg-white/85 px-3 py-1 text-[0.6875rem] font-medium tabular-nums text-ink-soft">
+              <span className="absolute right-3 top-3 glass rounded-full px-3 py-1 text-[0.6875rem] font-medium tabular-nums text-ink-soft">
                 Loading {Math.round((loaded / frameCount) * 100)}%
               </span>
             )}
-            <span className="absolute left-3 top-3 rounded-full bg-white/85 px-3 py-1 text-[0.6875rem] font-medium text-ink-soft">Concept animation</span>
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
-              <motion.div className="h-full bg-white" style={{ width: bar }} />
+            <span className="glass absolute left-3 top-3 rounded-full px-3 py-1 text-[0.6875rem] font-medium text-ink-soft">Concept animation</span>
+            <div className="absolute inset-x-0 bottom-0 h-1.5 bg-white/25">
+              <motion.div className="h-full rounded-r-full bg-gradient-to-r from-mint to-coral" style={{ width: bar }} />
             </div>
           </div>
-          <div className="relative mx-auto mt-6 grid max-w-5xl gap-3 md:grid-cols-3 md:gap-6">
+          <div className="relative mx-auto mt-5 grid max-w-5xl gap-3 md:grid-cols-3 md:gap-4">
             {captions.map((c, i) => (
-              <div key={c.title} className={cn("transition-opacity duration-500", i === step ? "opacity-100" : "opacity-30 max-md:hidden")}>
-                <p className="font-mono text-xs text-muted">0{i + 1}</p>
-                <p className="mt-1 text-lg font-semibold tracking-[-0.015em]">{c.title}</p>
+              <div
+                key={c.title}
+                className={cn(
+                  "rounded-[18px] p-4 transition-all duration-500",
+                  i === step ? "bg-white/70 opacity-100 shadow-[var(--shadow-soft)]" : "opacity-40 max-md:hidden",
+                )}
+              >
+                <p className={cn("inline-grid size-7 place-items-center rounded-full font-mono text-xs", i === step ? "bg-teal text-white" : "bg-ink/10 text-muted")}>
+                  {i + 1}
+                </p>
+                <p className="mt-2 text-lg font-semibold tracking-[-0.015em]">{c.title}</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted">{c.body}</p>
               </div>
             ))}

@@ -48,6 +48,16 @@ test("home renders every section without errors, overflow or broken images", asy
   expect(errors).toEqual([]);
 });
 
+test("reduced motion: the page hydrates cleanly and shows a still frame instead of the scroll animation", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("scroll-story")).toHaveCount(0);
+  await expect(page.getByAltText("PUREL partway through a cleaning cycle (concept render)")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test("no invented social proof: reviews show an honest empty state", async ({ page }) => {
   await page.goto("/#reviews");
   await expect(page.getByTestId("reviews-empty")).toBeVisible();

@@ -17,16 +17,17 @@ export function DemoCheckout() {
   const { lines, hydrated, subtotalCents, count } = useCart();
 
   return (
+    <div className="aura aura-cream-right aura-fade">
     <div className="container-page max-w-5xl py-12 md:py-20">
       <p className="eyebrow">Checkout</p>
       <h1 className="mt-3 text-title font-semibold">Checkout preview</h1>
 
       <div
         role="note"
-        className="mt-8 flex gap-4 rounded-[16px] border border-ink/15 bg-paper p-5 md:p-6"
+        className="mt-8 flex gap-4 rounded-[22px] bg-mint/50 p-5 ring-1 ring-white/70 md:p-6"
         data-testid="demo-notice"
       >
-        <Info className="mt-0.5 size-5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+        <Info className="mt-0.5 size-5 shrink-0 text-teal" strokeWidth={1.7} aria-hidden="true" />
         <div>
           <p className="font-medium">This is a demo store — you can&apos;t place an order here.</p>
           <p className="mt-1 text-[0.9375rem] leading-relaxed text-muted">
@@ -98,12 +99,13 @@ export function DemoCheckout() {
             <p id="checkout-disabled" className="mt-3 text-center text-xs text-muted">
               Payments are switched off on this demo store.
             </p>
-            <Link href="/" className="btn mt-2 w-full text-ink hover:bg-mist">
+            <Link href="/" className="btn mt-2 w-full text-teal hover:bg-mist">
               Back to store
             </Link>
           </div>
         </aside>
       </div>
+    </div>
     </div>
   );
 }

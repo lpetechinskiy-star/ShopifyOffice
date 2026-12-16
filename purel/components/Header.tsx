@@ -27,7 +27,7 @@ export function Header() {
         data-scrolled={scrolled}
         className={cn(
           "sticky top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-300 ease-out",
-          scrolled ? "bg-white/85 shadow-[0_1px_0_var(--color-line)] backdrop-blur-md backdrop-saturate-150" : "bg-canvas",
+          scrolled ? "bg-canvas/80 shadow-[0_1px_0_var(--color-line),0_10px_30px_-20px_rgb(23_78_80/0.35)] backdrop-blur-xl backdrop-saturate-150" : "bg-transparent",
         )}
       >
         <div className="container-page grid h-16 grid-cols-[1fr_auto] items-center md:h-[72px] md:grid-cols-[1fr_auto_1fr]">
@@ -35,12 +35,12 @@ export function Header() {
             <Logo />
           </Link>
           <nav aria-label="Main" className="hidden md:block">
-            <ul className="flex items-center gap-1">
+            <ul className="flex items-center gap-1 rounded-full p-1">
               {mainNav.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="rounded-full px-4 py-2 text-[0.9375rem] text-ink-soft transition-colors hover:bg-mist hover:text-ink"
+                    className="rounded-full px-4 py-2 text-[0.9375rem] text-ink-soft transition-colors hover:bg-white/60 hover:text-teal"
                   >
                     {item.label}
                   </Link>
@@ -52,7 +52,7 @@ export function Header() {
             <CartButton />
             <button
               type="button"
-              className="grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-mist md:hidden"
+              className="grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-white/60 md:hidden"
               aria-label="Open menu"
               aria-expanded={menuOpen}
               aria-controls="mobile-menu"

@@ -14,7 +14,7 @@ export function CartButton() {
       onClick={open}
       aria-label={label}
       data-testid="cart-button"
-      className="relative grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-mist"
+      className="relative grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-white/60 hover:text-teal"
     >
       <ShoppingBag className="size-[21px]" strokeWidth={1.6} aria-hidden="true" />
       <AnimatePresence>
@@ -26,7 +26,7 @@ export function CartButton() {
             exit={{ scale: 0.4, opacity: 0 }}
             transition={{ type: "spring", stiffness: 520, damping: 26 }}
             data-testid="cart-count"
-            className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-[0.6875rem] font-semibold leading-none text-white tabular-nums"
+            className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-coral px-1 text-[0.6875rem] font-semibold leading-none text-ink tabular-nums"
           >
             {count}
           </motion.span>
