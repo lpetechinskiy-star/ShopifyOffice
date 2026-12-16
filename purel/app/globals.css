@@ -1,0 +1,154 @@
+@import "tailwindcss" source("..");
+
+/*
+ * PUREL design tokens. Quiet, daylight neutrals; one ink colour for text
+ * and primary actions. Radii stay between 12 and 20px.
+ */
+@theme {
+  --color-canvas: #f8f9fa;
+  --color-mist: #eef1f3;
+  --color-paper: #ffffff;
+  --color-ink: #20272c;
+  --color-ink-soft: #3a434a;
+  --color-muted: #737d85;
+  --color-line: #e3e7ea;
+  --color-line-strong: #d3d9dd;
+  --color-sky: #dfe8ee;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  --radius-card: 20px;
+  --radius-panel: 16px;
+  --radius-control: 12px;
+
+  --shadow-soft: 0 1px 2px rgb(32 39 44 / 0.04), 0 8px 24px -12px rgb(32 39 44 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(32 39 44 / 0.04), 0 18px 40px -18px rgb(32 39 44 / 0.22);
+  --shadow-sheet: 0 -8px 40px -12px rgb(32 39 44 / 0.25);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --text-display: clamp(2.5rem, 1.6rem + 4.2vw, 4.75rem);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.035em;
+  --text-title: clamp(2rem, 1.45rem + 2.4vw, 3.25rem);
+  --text-title--line-height: 1.06;
+  --text-title--letter-spacing: -0.03em;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    scroll-padding-top: 84px;
+  }
+  html[data-scroll-locked] {
+    overflow: hidden;
+    padding-right: var(--scroll-gap, 0px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    overflow-x: clip;
+  }
+  ::selection {
+    background: #20272c;
+    color: #fff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+  @media (min-width: 768px) {
+    .container-page {
+      padding-inline: 32px;
+    }
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0 1.4rem;
+    border-radius: 999px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    transition:
+      background-color 0.2s var(--ease-out-soft),
+      color 0.2s var(--ease-out-soft),
+      box-shadow 0.2s var(--ease-out-soft),
+      transform 0.15s var(--ease-out-soft);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #2c353b;
+    box-shadow: 0 10px 24px -12px rgb(32 39 44 / 0.6);
+  }
+  .btn-primary:disabled {
+    background: #9aa2a8;
+  }
+  .btn-secondary {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+  .btn-secondary:hover {
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+  .card {
+    background: var(--color-paper);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

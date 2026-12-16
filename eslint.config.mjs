@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "playwright-report/**",
     "data/**",
+    // PUREL storefront is a separate app with its own lint config.
+    "purel/**",
   ]),
 ]);
 

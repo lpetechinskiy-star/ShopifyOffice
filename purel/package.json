@@ -1,0 +1,28 @@
+{
+  "name": "purel-storefront",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PUREL single-product storefront (demo checkout, Shopify-ready data layer).",
+  "scripts": {
+    "dev": "next dev -p 3200",
+    "build": "next build",
+    "start": "next start -p 3200",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test:e2e": "playwright test -c playwright.config.ts"
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.2",
+    "geist": "^1.9.2",
+    "lucide-react": "^1.89.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
