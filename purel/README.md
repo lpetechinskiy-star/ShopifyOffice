@@ -11,7 +11,12 @@ cd purel
 npm run dev        # http://localhost:3200
 npm run build && npm run start
 npm run test:e2e   # Playwright at 375 / 390 / 430 / 768 / 1440 px (needs a build first)
+npm run preview:static   # static copy in out/ (relative paths, flat pages) for the shareable preview
 ```
+
+The preview build (`PUREL_STATIC=1`) exports plain files: images are not resized, internal links are
+ordinary relative links (`components/SiteLink.tsx`) and `_next/` is renamed to `assets/`.
+Run `npm run build` again afterwards before `npm run start` or the e2e tests.
 
 ## Status: demo store
 

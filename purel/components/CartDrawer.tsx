@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/SiteLink";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { ShoppingBag, X } from "lucide-react";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/SiteLink";
 import { Info, Lock } from "lucide-react";
 
 import { getVariant, product } from "@/data/product";

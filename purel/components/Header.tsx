@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/SiteLink";
 import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 

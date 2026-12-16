@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/SiteLink";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Info, RotateCcw, Truck } from "lucide-react";

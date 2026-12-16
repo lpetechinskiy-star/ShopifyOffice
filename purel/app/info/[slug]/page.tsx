@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/SiteLink";
 import { notFound } from "next/navigation";
 
 import { getInfoPage, infoPages } from "@/data/policies";

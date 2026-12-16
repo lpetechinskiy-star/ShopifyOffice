@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/SiteLink";
 import { getImageProps } from "next/image";
 import { motion } from "framer-motion";
 import { MessageCircle, RotateCcw, Truck } from "lucide-react";
@@ -19,12 +19,14 @@ const trust = [
 export function Hero() {
   // Art direction: a dedicated portrait composition for phones, landscape for wider screens.
   const common = { alt: media.hero.alt, quality: 80 };
+  const { props: desktop } = getImageProps({ ...common, src: media.hero.desktop, sizes: "(min-width: 1024px) 58vw, 100vw" });
   const {
-    props: { srcSet: desktopSet },
-  } = getImageProps({ ...common, src: media.hero.desktop, sizes: "(min-width: 1024px) 58vw, 100vw" });
-  const {
-    props: { srcSet: mobileSet, ...img },
+    props: { srcSet: mobileSrcSet, ...img },
   } = getImageProps({ ...common, src: media.hero.mobile, sizes: "100vw", loading: "eager", fetchPriority: "high" });
+
+  // unoptimised builds (the static preview) return a plain src instead of a srcSet
+  const desktopSet = desktop.srcSet ?? desktop.src;
+  const mobileSet = mobileSrcSet ?? img.src;
 
   return (
     <section id="hero" aria-labelledby="hero-title" className="relative overflow-hidden pb-10 pt-6 md:pb-16 md:pt-10">
