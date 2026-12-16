@@ -43,6 +43,11 @@ export function Footer() {
           </nav>
         )}
       </div>
+      <div className="container-page overflow-hidden" aria-hidden="true">
+        <p className="-mb-[0.18em] select-none text-center text-[clamp(5rem,23vw,21rem)] font-semibold leading-none tracking-[0.04em] text-ink/[0.06]">
+          PUREL
+        </p>
+      </div>
       <div className="border-t border-line">
         <div className="container-page flex flex-col gap-2 py-6 text-xs text-muted md:flex-row md:justify-between">
           <p>

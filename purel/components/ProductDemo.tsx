@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 
 import { media } from "@/data/media";
 import { Reveal } from "./Reveal";
+import { ScrollStory } from "./ScrollStory";
 import { SectionHeading } from "./SectionHeading";
 
 /**
@@ -28,12 +29,22 @@ export function ProductDemo() {
   };
 
   return (
-    <section id="demo" aria-labelledby="demo-title" className="py-20 md:py-28">
+    <section id="demo" aria-labelledby="demo-title" className="pt-20 pb-20 md:pt-28 md:pb-28">
       <div className="container-page">
         <Reveal>
-          <SectionHeading id="demo-title" eyebrow="See it in motion" title="One window, one quiet cycle." align="center" />
+          <SectionHeading
+            id="demo-title"
+            eyebrow="See it in motion"
+            title="One window, one quiet cycle."
+            lead="Keep scrolling to watch PUREL work across the glass."
+            align="center"
+          />
         </Reveal>
-        <Reveal delay={0.08} className="mx-auto mt-12 max-w-5xl">
+      </div>
+      <ScrollStory />
+      <div className="container-page">
+        <Reveal className="mx-auto mt-16 max-w-5xl md:mt-20">
+          <h3 className="mb-5 text-center text-lg font-semibold tracking-[-0.015em]">Prefer to watch it play?</h3>
           <div className="relative aspect-video overflow-hidden rounded-[20px] bg-ink shadow-[var(--shadow-lift)]">
             <video
               ref={video}
